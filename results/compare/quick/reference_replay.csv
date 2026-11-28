@@ -1,0 +1,5 @@
+case,time_s,d_time_s,energy_kJ,d_energy_J,d_finish_speed_m_s,shifts,saved_shifts,match
+rolling/constant,119.95140501882692,0.0,665.4406280724394,0.0,0.0,8,8,True
+rolling/best_N2,119.97122868507131,0.0,512.7707872113356,0.0,0.0,8,8,True
+flat/constant,120.0001331531651,0.0,683.8745372968826,0.0,0.0,3,3,True
+flat/best_N4,120.0824582934476,0.0,463.51182782327515,0.0,0.0,5,5,True

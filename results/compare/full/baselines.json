@@ -1,0 +1,20 @@
+{
+ "rolling": {
+  "route": "rolling",
+  "throttle": 0.43710098266601555,
+  "energy_J": 665440.6280724393,
+  "time_s": 119.95140501882692,
+  "finish_speed_m_s": 19.84701876529931,
+  "shifts": 8,
+  "sims": 50
+ },
+ "flat": {
+  "route": "flat",
+  "throttle": 0.35269348144531265,
+  "energy_J": 683874.5372968826,
+  "time_s": 120.0001331531651,
+  "finish_speed_m_s": 20.2723901348267,
+  "shifts": 3,
+  "sims": 84
+ }
+}

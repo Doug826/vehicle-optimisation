@@ -106,6 +106,13 @@ class Case:
         C[M.C_MAXT] = sim["max_time_s"]
         C[M.C_STALL] = sim["stall_time_s"]
         C[M.C_LEN] = self.length
+        # controller update period and forecast horizon are fixed in seconds; the
+        # physics step may be refined independently (time-step sensitivity study)
+        upd = ctl.get("update_period_s", dt)
+        every = upd / dt
+        if abs(every - round(every)) > 1e-9:
+            raise ValueError("update_period_s must be a whole number of physics steps")
+        C[M.C_CTRL_EVERY] = round(every)
         C[M.C_MODE] = M.MODE_CONTROLLER
         self.C = C
         self.target = sim["target_time_s"]

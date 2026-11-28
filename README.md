@@ -32,7 +32,10 @@ The code was developed on Python 3.14 with numpy 2, scipy, matplotlib and numba.
 | Re-fit frontal area and shift time to Ford's figures | `python run.py calibrate` | ~20 s |
 | How individual assumptions move the saving | `python run.py sensitivity` | ~4 min |
 | Replay the saved reference case | `python run.py replay results/reference-case` | ~5 s |
-| Tests (29) | `python -m pytest -q` | ~30 s |
+| v2 comparison: the original against bisection and inherited profiles (writes `results/compare/full`) | `python run.py compare` | ~13 min on 12 cores |
+| The same, short (rolling course, N = 1/2/4, small budgets) | `python run.py compare --quick` | ~40 s |
+| Rebuild the comparison figures and report from saved results | `python run.py compare-report` | ~20 s |
+| Tests (52) | `python -m pytest -q` | ~75 s |
 
 ## Visuals (`results/visuals/`)
 
@@ -115,6 +118,22 @@ Rolling resistance is almost the same for every strategy, because it is set main
 ### 5. Sensitivity (rolling, N = 8; `results/sensitivity/sensitivity.md`)
 
 Changing one assumption at a time moves the saving only between 20.2% and 22.7%, against 21.6% for the reference. The largest movers are the target time (110 s: 22.7%; 130 s: 20.2%) and the minimum engaged rpm (1000 rpm: 22.3%).
+
+### 6. v2: a better numerical method under the same rules ([COMPARISON.md](COMPARISON.md))
+
+v2 ([the v2 plan](docs/v2-plan.md)) replaces the inner time match with bisection and starts each resolution from the coarser resolution's profile. Every rule of the original optimiser is kept, including the 0.1 throttle floor.
+
+| | Original, best | v2, best |
+| --- | --- | --- |
+| Rolling mile | 22.9% (N = 2) | 24.6% (N = 32); 23.9% at N = 16 |
+| Flat mile | 32.2% (N = 4) | 33.2% (N = 32); 33.1% at N = 16 |
+
+* Bisection time-matches a shape in a median of 11 simulations against 48, and finds much the same savings.
+* Inherited profiles are what improve the answer. The original gets worse beyond 4 sections; the inherited searches improve at every doubling, and reach 16 sections in about 6,400 simulations in total against about 109,000.
+* The random starting simplex matters more than the method. Over six seeds at 8 sections on the rolling mile the original ranges from 20.3% to 25.1%.
+* With the finishing speed matched to the baseline, 1.0 to 1.3% of the saving remains.
+
+The full report is [`results/compare/full/REPORT.md`](results/compare/full/REPORT.md). Method settings are in [`config/experiment.json`](config/experiment.json).
 
 ## Conventions
 

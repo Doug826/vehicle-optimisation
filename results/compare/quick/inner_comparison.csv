@@ -1,0 +1,37 @@
+shape,solver,found,sims,residual_s,energy_kJ,k,wall_ms,outcome,named
+flat (constant shape),"A: Nelder-Mead, one start",True,50,-0.04859498117308192,665.4406280724394,0.43710098266601555,136.67989999521524,Optimization terminated successfully. x1,True
+flat (constant shape),A: Nelder-Mead with retries,True,50,-0.04859498117308192,665.4406280724394,0.43710098266601555,122.18900001607835,Optimization terminated successfully. x1,True
+flat (constant shape),"B: bisection, closest to target",True,9,0.031928030541024555,664.1575859583926,0.43640625,18.784099956974387,closest in-window run x1,True
+flat (constant shape),"D: bisection, first in window",True,7,0.031928030541024555,664.1575859583926,0.43640625,17.485499964095652,hit by bisect x1,True
+"hill profile 1 (A, N=4)","A: Nelder-Mead, one start",False,0,,,,0.4268999909982085,Optimization terminated successfully. x1,True
+"hill profile 1 (A, N=4)",A: Nelder-Mead with retries,True,50,0.08722856218975039,514.8690084027209,0.6027712069724994,133.03290004841983,Optimization terminated successfully. x4,True
+"hill profile 1 (A, N=4)","B: bisection, closest to target",True,8,-0.07515995954805987,516.5823064834925,0.6052475040916219,25.28970001731068,hit by bisect x1,True
+"hill profile 1 (A, N=4)","D: bisection, first in window",True,8,-0.07515995954805987,516.5823064834925,0.6052475040916219,23.32769997883588,hit by bisect x1,True
+"hill profile 2 (A, N=2)","A: Nelder-Mead, one start",False,0,,,,0.5792999872937799,Optimization terminated successfully. x1,True
+"hill profile 2 (A, N=2)",A: Nelder-Mead with retries,True,44,-0.034715220687033366,512.8181593878373,0.573028564453125,113.62179997377098,Optimization terminated successfully. x4,True
+"hill profile 2 (A, N=2)","B: bisection, closest to target",True,7,-0.06042116379231288,512.4987322549397,0.5717434968324655,20.22529998794198,closest in-window run x1,True
+"hill profile 2 (A, N=2)","D: bisection, first in window",True,7,-0.06042116379231288,512.4987322549397,0.5717434968324655,26.165999937802553,hit by bisect x1,True
+random 01 (N=16),"A: Nelder-Mead, one start",False,0,,,,0.604500062763691,Optimization terminated successfully. x1,False
+random 01 (N=16),A: Nelder-Mead with retries,True,20,-0.008652878224467031,641.1420654874107,0.7078815990661091,58.80350002553314,Optimization terminated successfully. x4,False
+random 01 (N=16),"B: bisection, closest to target",True,10,-0.009485164140016877,641.152465774083,0.7083306207054428,24.996699998155236,closest in-window run x1,False
+random 01 (N=16),"D: bisection, first in window",True,8,-0.027893837144404188,640.7263380018113,0.7088596204221758,25.97259997855872,hit by bisect x1,False
+random 02 (N=8),"A: Nelder-Mead, one start",True,56,-0.033842431369848214,557.7830913058917,0.6913238434346609,151.95420000236481,Optimization terminated successfully. x1,False
+random 02 (N=8),A: Nelder-Mead with retries,True,56,-0.033842431369848214,557.7830913058917,0.6913238434346609,143.98479997180402,Optimization terminated successfully. x1,False
+random 02 (N=8),"B: bisection, closest to target",True,11,0.09141739338537036,557.1576814934031,0.6900060643165932,36.61840001586825,closest in-window run x1,False
+random 02 (N=8),"D: bisection, first in window",True,8,0.09141739338537036,557.1576814934031,0.6900060643165932,24.152500089257956,hit by bisect x1,False
+random 03 (N=4),"A: Nelder-Mead, one start",True,53,-0.01501585729118915,663.1619190992535,0.5877749403698926,133.60249996185303,Optimization terminated successfully. x1,False
+random 03 (N=4),A: Nelder-Mead with retries,True,53,-0.01501585729118915,663.1619190992535,0.5877749403698926,142.98799994867295,Optimization terminated successfully. x1,False
+random 03 (N=4),"B: bisection, closest to target",True,11,-0.022938769443030083,662.9004082904951,0.5874257812500001,40.34359997604042,closest in-window run x1,False
+random 03 (N=4),"D: bisection, first in window",True,10,0.09713996779288436,661.6410343435389,0.5865234375000001,29.943399946205318,hit by bisect x1,False
+random 04 (N=8),"A: Nelder-Mead, one start",True,47,0.0016534298662378433,606.3235768755454,0.7779347048455987,115.81860005389899,Optimization terminated successfully. x1,False
+random 04 (N=8),A: Nelder-Mead with retries,True,47,0.0016534298662378433,606.3235768755454,0.7779347048455987,119.11460000555962,Optimization terminated successfully. x1,False
+random 04 (N=8),"B: bisection, closest to target",True,14,-0.015474763648143153,607.6252120170067,0.7785421875000003,39.79700000490993,closest in-window run x1,False
+random 04 (N=8),"D: bisection, first in window",True,13,-0.015474763648143153,607.6252120170067,0.7785421875000003,51.79929989390075,hit by bisect x1,False
+random 05 (N=8),"A: Nelder-Mead, one start",False,0,,,,0.5749000702053308,Optimization terminated successfully. x1,False
+random 05 (N=8),A: Nelder-Mead with retries,True,48,-5.201819045907996e-05,772.4272633092797,0.7349533989542826,141.66630001273006,Optimization terminated successfully. x3,False
+random 05 (N=8),"B: bisection, closest to target",True,14,0.024994874471971684,772.1638255708854,0.7352296875000002,40.236699976958334,closest in-window run x1,False
+random 05 (N=8),"D: bisection, first in window",True,12,0.047618532193538954,771.8418248552805,0.7341468750000002,37.37460006959736,hit by bisect x1,False
+random 06 (N=16),"A: Nelder-Mead, one start",True,38,0.0006018597501906697,723.9354068090731,0.7533231789099034,108.17000002134591,Optimization terminated successfully. x1,False
+random 06 (N=16),A: Nelder-Mead with retries,True,38,0.0006018597501906697,723.9354068090731,0.7533231789099034,106.57679999712855,Optimization terminated successfully. x1,False
+random 06 (N=16),"B: bisection, closest to target",True,14,-0.014419104215107836,724.4228288084014,0.7536375000000002,39.5139999454841,closest in-window run x1,False
+random 06 (N=16),"D: bisection, first in window",True,10,-0.014419104215107836,724.4228288084014,0.7536375000000002,32.34139992855489,hit by bisect x1,False

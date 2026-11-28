@@ -7,6 +7,8 @@
     python run.py sensitivity  # how declared assumptions move the rolling N=8 saving
     python run.py visuals      # journey dashboards from results/full
     python run.py replay DIR   # replay a saved reference case and compare
+    python run.py compare      # v2: methods A to D under the original rules (--quick for a short run)
+    python run.py compare-report   # rebuild the comparison figures and REPORT.md (--quick for the short set)
 """
 from __future__ import annotations
 
@@ -326,11 +328,21 @@ def sensitivity(cfg_path, out: Path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["quick", "full", "perf", "replay", "calibrate", "sensitivity", "visuals"])
+    ap.add_argument("mode", choices=["quick", "full", "perf", "replay", "calibrate", "sensitivity", "visuals",
+                                     "compare", "compare-report"])
     ap.add_argument("path", nargs="?", default=None)
     ap.add_argument("--config", default=None)
+    ap.add_argument("--quick", action="store_true", help="compare: rolling course, 1/2/4 sections, small budgets")
+    ap.add_argument("--experiment", default=None, help="compare: settings file (default config/experiment.json)")
     a = ap.parse_args(argv)
     cfg = load_config(a.config)
+    if a.mode in ("compare", "compare-report"):
+        from fiesta import compare_report, compare_run
+        which = "quick" if a.quick else "full"
+        if a.mode == "compare":
+            compare_run.compute(cfg, which, a.experiment)
+        compare_report.build(cfg, compare_run.RESULTS / which)
+        return
     if a.mode == "replay":
         sys.exit(0 if replay(Path(a.path or RESULTS / "reference-case")) else 1)
     if a.mode == "sensitivity":

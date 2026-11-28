@@ -1,0 +1,75 @@
+[
+ {
+  "n_sections": 4,
+  "baseline_kJ": 665.4406280724394,
+  "baseline_finish_m_s": 19.84701876529931,
+  "energy_kJ": 659.0333434668272,
+  "finish_m_s": 19.65092426947948,
+  "residual_s": -0.07003674232230139,
+  "saving_percent": 0.9628634524723777,
+  "kept_baseline": false,
+  "best_seen_saving_percent": 1.0498988210087485,
+  "sims": 4257,
+  "outer_message": "Maximum number of function evaluations has been exceeded.",
+  "throttle": [
+   0.42353900743929973,
+   0.46660623878197083,
+   0.422057820602698,
+   0.4244979712061643
+  ]
+ },
+ {
+  "n_sections": 8,
+  "baseline_kJ": 665.4406280724394,
+  "baseline_finish_m_s": 19.84701876529931,
+  "energy_kJ": 656.869241222273,
+  "finish_m_s": 19.64939188935427,
+  "residual_s": 0.07412373359241542,
+  "saving_percent": 1.2880768754674374,
+  "kept_baseline": false,
+  "best_seen_saving_percent": 1.3004669000712037,
+  "sims": 14175,
+  "outer_message": "Maximum number of function evaluations has been exceeded.",
+  "throttle": [
+   0.4147716267827189,
+   0.4269863204273558,
+   0.38751463627402566,
+   0.5091486093499664,
+   0.4918841218987213,
+   0.4028414396238502,
+   0.41459333851646646,
+   0.42372379714787356
+  ]
+ },
+ {
+  "n_sections": 16,
+  "baseline_kJ": 665.4406280724394,
+  "baseline_finish_m_s": 19.84701876529931,
+  "energy_kJ": 657.1981453568349,
+  "finish_m_s": 19.65309505350301,
+  "residual_s": 0.08647839238597044,
+  "saving_percent": 1.238650357054425,
+  "kept_baseline": false,
+  "best_seen_saving_percent": 1.2401785733346828,
+  "sims": 11573,
+  "outer_message": "Maximum number of iterations has been exceeded.",
+  "throttle": [
+   0.4300705412379918,
+   0.43597574323519916,
+   0.4180268613063289,
+   0.3860810561585495,
+   0.41995381751396726,
+   0.42224279532887415,
+   0.44006791478009877,
+   0.5715165369456743,
+   0.42517266541908755,
+   0.4652675574872547,
+   0.4268284456256278,
+   0.4253057569124252,
+   0.4168545883990516,
+   0.4228821140782545,
+   0.426073717101663,
+   0.41711769654150377
+  ]
+ }
+]
