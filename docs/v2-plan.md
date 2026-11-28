@@ -1,31 +1,38 @@
 # My v2 plan
 
-I plan to test whether a different inner solver can meet the journey-time constraint with fewer whole-route simulations, then use the saved computation for finer throttle control. The comparison will use the same car, routes, gear controller, constant-throttle baseline and energy accounting. It will be labelled as a reconstruction on substitute inputs.
+I planned to compare the original optimiser with two changes: bisection for the inner time match and inheritance of the previous resolution's throttle profile. The question was whether cheaper time matching could support finer throttle control and reduce shaft energy. I also wanted to measure how much saving survived when finishing speeds were matched.
 
-The reference experiment is a Ford Fiesta starting from rest and covering a rolling mile (1,609.344 m) in 120.0 +/-0.1 s, using a 0.1 s physics step. I will keep the main experiment's free finishing speed and compare 1, 2, 4, 8 and 16 equal-distance throttle sections. Before comparing methods, I will replay the saved constant and optimised profiles and check arrival time, shaft work, finishing speed and shift locations against the reference results.
+## Shared experiment
 
-## Time matching
+Every method uses the same simulator, Ford Fiesta substitute inputs, rolling and flat mile routes, gear controller and time-matched constant-throttle baseline. The journey starts from rest in first gear and must finish in 120.0 +/-0.1 s. The default physics step is 0.1 s. Shaft energy includes only the committed drive, with a fractional final step applying equally to time and work. Forecasts contribute no trip energy.
 
-For each fixed throttle shape, I will solve arrival time minus 120 s as a function of the overall scale. Bounded bisection will replace the scalar Nelder-Mead search. A trial must complete the journey and meet the actual time window: a solver success flag or a change of sign alone will not establish feasibility. Gear changes can make arrival time jump, so I will sample other intervals when needed and record failed or unfinished runs and the best residual found within the declared budget.
+The original outer Nelder-Mead varies each section's throttle as a ratio to the first section. All ratios start at 1. Each simplex vertex perturbs one ratio by a random amount in [-1, 1], clipped to [0, 2]. The reconstruction seeds that draw. The stopping settings are xatol 0.01, fatol 0.01 and 500 iterations. The inner Nelder-Mead starts the first section's throttle at 0.5, with xatol 0.001, and retries other starts if a gear-change jump prevents a time match. Each applied throttle stays strictly between 0.1 and 1. An invalid throttle or a missed time window receives the flat 1e10 penalty. The reported answer re-matches the converged ratios. These settings retain the distinctions between supplied project details and reconstruction assumptions recorded in PROVENANCE.md.
 
-I will compare the inner solvers on identical shapes before changing the outer search. Plots of arrival time against scale on a flat route and two hill profiles will include the time band and gear-change counts. Every bracketing, retry and fallback simulation will count towards cost.
+## Bisection and inherited profiles
 
-## Inheriting a profile
+For a fixed shape q, the inner residual is arrival_time(k * q) minus 120 s. The throttle limits set the admissible scale interval. I planned to bracket a crossing, then bisect it while checking completed simulations against the time window. A narrow bracket or a sign change is insufficient when a gear change jumps over the band. Further sampled intervals and bounded fallback searches must count towards simulation cost; an exhausted search reports its best residual and that no feasible scale was found.
 
-The outer search will remain Nelder-Mead. When the throttle resolution doubles, I will copy each coarse setting into its two children and replay that profile before improving it. The replay should give the same drive. I will test up to 16 sections, then 32 under a declared budget, recording marginal energy savings and computation. The terrain will stay fixed as throttle resolution changes.
+Methods B and C select the in-window run closest to 120 s once the bracket is narrower than 0.001 in scale. Method D accepts the first in-window run. I planned identical-shape checks on a flat profile and two hills before changing the outer search, with time against scale, failed runs and shift counts plotted.
 
-## Controlled comparisons
+For inherited starts, doubling equal-length sections copies each coarse throttle into both children. The inherited vector is replayed before improvement and must preserve the drive. The outer simplex then uses the original perturbation rule. The sweep goes through 1, 2, 4, 8 and 16 sections, with 32 sections under a declared evaluation cap. Terrain resolution remains fixed. The best in-window run seen is retained if a search hits its limit.
 
-| Method | Inner solver | Starting profile |
+## Methods
+
+| Method | Inner time solver | Outer starting profile |
 |---|---|---|
-| A | Scalar Nelder-Mead | Flat at each resolution |
-| B | Bounded bisection | The same flat starts as A |
-| C | Bounded bisection | The previous resolution's best feasible profile |
+| A | Scalar Nelder-Mead, unchanged | Flat at each resolution |
+| B | Bisection, closest in-window run | The same flat starts and simplex as A |
+| C | The same solver as B | The previous resolution's profile |
+| D | Bisection, first in-window run | The previous resolution's profile |
 
-Each method will receive a comparable budget of whole-route simulations. C will be charged for the coarse solves it uses. I will report cost to first feasible solution and the best feasible energy against cumulative simulations, alongside runtime, shifts and arrival residual. Shared caching, if used, will have the same policy for each method and identify simulations by applied throttle vector and full configuration. Multiple starting perturbations will show how much the outer search varies.
+No method caches simulations. All bracketing and retries count, and C and D pay for their coarse solves. I planned to record cost to first feasible run and best feasible energy against cumulative calls, with runtime, shapes scored, shifts and arrival residual. Several random-simplex seeds on the rolling route would show variation between starts. Close finalists would be re-timed towards 120 s to check whether the ranking depended on opposite ends of the time window.
 
-## Interpreting the saving
+## Checks and outputs
 
-I will show finishing speed and kinetic energy beside shaft work, then repeat the comparison with the optimised finish within 0.2 m/s of the constant-throttle finish. This is a new experimental tolerance. I will replay stored profiles at 0.1, 0.05 and 0.025 s physics steps while holding the controller period and forecast duration fixed, showing timing drift before any re-timing. A steep-hill trace will compare gear hunting with and without the upshift margin.
+The matched-finish-speed experiment requires the optimised car to finish within 0.2 m/s of the constant-throttle car, while retaining the original time window and throttle limits. It starts from the feasible baseline and keeps that run if no better feasible profile is found. Shaft work remains the objective. The finish-speed tolerance is a new experimental choice.
 
-The checks will cover shaft-work integration, force and power conversions, a bracketed time target, an unreachable target, an unfinished run and a gear-switch jump that skips the time band. Splitting a throttle section into two must preserve its drive. The report will include plots against distance and cumulative simulation cost, CSVs, reusable inputs and Windows commands to run the comparison.
+Time-step checks replay the stored profiles at 0.1, 0.05 and 0.025 s while holding the controller period and forecast duration fixed. They show time drift and energy before re-timing, then label any finer-step re-timed comparison separately. The gear-hunting check counts rapid reversals within a stated window on the steep section, with the upshift margin enabled and disabled.
+
+Regression checks cover unreachable timing, unfinished trips, a gear-switch jump that skips the time band, replay parity, a hand-calculated shaft-work integral and splitting a throttle section in two. No method may simulate a throttle outside its limits. Removing the 0.1 throttle floor is a separately labelled change to the problem.
+
+The planned outputs are A-D result tables and CSVs, exact quick/full/test commands, reusable inputs and plots. One plot follows terrain, throttle, gear, speed and cumulative energy against distance. Another shows best in-window energy against cumulative simulation calls. The report measures the cost of bisection, the gain beyond 16 sections and the saving retained after matching finish speed. The existing inputs will stay unchanged.
