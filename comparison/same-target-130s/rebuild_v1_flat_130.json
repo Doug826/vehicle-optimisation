@@ -1,0 +1,102 @@
+{
+ "target_s": 130.0,
+ "route": "flat",
+ "runs": [
+  {
+   "n": 1,
+   "energy_J": null,
+   "time_s": null,
+   "saving_percent": null,
+   "sims": 1400,
+   "runtime_s": 3.9163040639999736,
+   "throttle": null,
+   "message": "no run inside the time window: Maximum number of function evaluations has been exceeded. (after 2 Nelder-Mead leg(s))"
+  },
+  {
+   "n": 2,
+   "energy_J": 709244.8042154536,
+   "time_s": 130.068315869541,
+   "saving_percent": -5.256160674885524,
+   "sims": 4628,
+   "runtime_s": 12.830953381000086,
+   "throttle": [
+    0.2267849898810211,
+    0.26562499999999994
+   ],
+   "message": "Optimization terminated successfully. (after 2 Nelder-Mead leg(s))"
+  },
+  {
+   "n": 4,
+   "energy_J": 421203.9701522023,
+   "time_s": 130.09979710920408,
+   "saving_percent": 37.490817703936166,
+   "sims": 8484,
+   "runtime_s": 22.812810633000026,
+   "throttle": [
+    0.5024414062500001,
+    0.4950344450982781,
+    0.160958104775641,
+    0.0
+   ],
+   "message": "Optimization terminated successfully. (after 2 Nelder-Mead leg(s))"
+  },
+  {
+   "n": 8,
+   "energy_J": 421051.9306148586,
+   "time_s": 130.09921339492254,
+   "saving_percent": 37.513381278426195,
+   "sims": 40511,
+   "runtime_s": 109.21069004399999,
+   "throttle": [
+    0.5023437500000001,
+    0.5021744485805628,
+    0.48385804512229724,
+    0.46445188531543125,
+    0.2881353592486732,
+    0.07132583490651333,
+    0.0,
+    0.0
+   ],
+   "message": "Optimization terminated successfully. (after 4 Nelder-Mead leg(s))"
+  },
+  {
+   "n": 16,
+   "energy_J": 464677.7038391598,
+   "time_s": 130.09325817849162,
+   "saving_percent": 31.03905623752219,
+   "sims": 37456,
+   "runtime_s": 105.4520456890001,
+   "throttle": [
+    0.45932321849396207,
+    0.42970548151682086,
+    0.44733078292880496,
+    0.3582830668118295,
+    0.4683593749999999,
+    0.18963605224071978,
+    0.23692919379807062,
+    0.418218804212441,
+    0.3236852269189508,
+    0.24960484404879307,
+    0.2648541126696012,
+    0.23256389742450131,
+    0.31396189845164596,
+    0.1843325324529202,
+    0.1004302173527454,
+    0.3272138673770366
+   ],
+   "message": "Optimization terminated successfully. (after 2 Nelder-Mead leg(s))"
+  }
+ ],
+ "baseline_v1_search": {
+  "energy_J": 646756.3803294023,
+  "throttle": 0.3376953125,
+  "time_s": 123.91510088162921,
+  "sims": 35
+ },
+ "baseline": {
+  "energy_J": 673827.3557271045,
+  "throttle": 0.2373124694824217,
+  "time_s": 129.99993950623917,
+  "note": "v1's own constant-throttle search found no run inside 130 +/- 0.1 s (its best was 123.9 s). The baseline is v2's time-matched constant throttle (0.2373); the v1 model gives the identical time and energy for it."
+ }
+}
