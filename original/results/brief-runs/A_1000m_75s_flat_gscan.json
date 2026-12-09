@@ -1,0 +1,34 @@
+{
+ "penalty_fix": true,
+ "script": "uni-code/Optimisation/Code/3. Minimise Energy/New folder/power curve/investigation 2a.py",
+ "distance_m": 1000.0,
+ "target_s": 75.0,
+ "terrain": "1",
+ "start_guess": 0.99,
+ "runs": [
+  {
+   "n_sections": 1,
+   "energy_J": 10000000000.0,
+   "feasible": false,
+   "throttles": null,
+   "time_s": null,
+   "sim_calls": 186,
+   "penalty_crashes": 0,
+   "runtime_s": 1.0100221633911133,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 11
+  },
+  {
+   "n_sections": 2,
+   "energy_J": 10000000000.0,
+   "feasible": false,
+   "throttles": null,
+   "time_s": null,
+   "sim_calls": 236,
+   "penalty_crashes": 0,
+   "runtime_s": 1.2971117496490479,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 15
+  }
+ ]
+}

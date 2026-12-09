@@ -1,0 +1,105 @@
+{
+ "script": "uni-code/Optimisation/Code/3. Minimise Energy/New folder/power curve/investigation 2a.py",
+ "distance_m": 1609.344,
+ "target_s": 200.0,
+ "terrain": "1",
+ "start_guess": 0.645,
+ "runs": [
+  {
+   "n_sections": 1,
+   "energy_J": 351383.86950698873,
+   "feasible": true,
+   "throttles": [
+    0.6462881103515625
+   ],
+   "time_s": 200.09999999999292,
+   "sim_calls": 253,
+   "penalty_crashes": 0,
+   "runtime_s": 3.301971673965454,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 14
+  },
+  {
+   "n_sections": 2,
+   "energy_J": 328082.19578632206,
+   "feasible": true,
+   "throttles": [
+    0.6861124511718749,
+    0.5296306640625
+   ],
+   "time_s": 199.99999999999292,
+   "sim_calls": 486,
+   "penalty_crashes": 0,
+   "runtime_s": 6.044051647186279,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 27
+  },
+  {
+   "n_sections": 4,
+   "energy_J": 319325.3084563825,
+   "feasible": true,
+   "throttles": [
+    0.7395540865914078,
+    0.8460279218255226,
+    0.12788204520212051,
+    0.5381903529400542
+   ],
+   "time_s": 200.09999999999292,
+   "sim_calls": 2200,
+   "penalty_crashes": 2,
+   "runtime_s": 27.976539850234985,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 125
+  },
+  {
+   "n_sections": 8,
+   "energy_J": 331664.0314360798,
+   "feasible": true,
+   "throttles": [
+    0.7081110890754417,
+    0.6209502099555155,
+    0.7058753335456619,
+    0.6710887708105364,
+    0.5894432779802107,
+    0.5427787281605373,
+    0.5032274774647013,
+    0.6244279609645237
+   ],
+   "time_s": 199.99999999999292,
+   "sim_calls": 2134,
+   "penalty_crashes": 0,
+   "runtime_s": 25.371809244155884,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 118
+  },
+  {
+   "n_sections": 16,
+   "energy_J": 341600.2009627535,
+   "feasible": true,
+   "throttles": [
+    0.7172897596341334,
+    0.6122904827188734,
+    0.6606095350251707,
+    0.6648815883540993,
+    0.6549567720333754,
+    0.640091125703619,
+    0.6449961234698692,
+    0.6074372238533403,
+    0.6450013872905327,
+    0.6036466389767957,
+    0.5582612784780168,
+    0.6217067370295495,
+    0.6472324546938791,
+    0.6087373748929268,
+    0.6549042078889387,
+    0.5895181655615942
+   ],
+   "time_s": 200.09999999999292,
+   "sim_calls": 3907,
+   "penalty_crashes": 0,
+   "runtime_s": 48.73258829116821,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 235
+  }
+ ]
+}

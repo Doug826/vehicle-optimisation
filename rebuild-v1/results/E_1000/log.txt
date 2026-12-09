@@ -1,0 +1,12 @@
+start: {'route_length': 10000.0, 'target': 1000.0, 'course': 'mixed', 'Ns': [1, 2, 4, 8]}
+  g=0.500 N= 1 hit=False E=None t=1057.4 sims=125 1.1s
+  g=0.500 N= 2 hit=False E=None t=1057.4 sims=2036 17.5s
+  g=0.500 N= 4 hit=False E=None t=1057.4 sims=2411 21.1s
+  g=0.500 N= 8 hit=False E=None t=1057.4 sims=3712 32.6s
+inner search missed the target from the default g; scanning for a fallback g
+fallback g = 0.7 (constant-throttle time 995.0 s)
+  g=0.700 N= 1 hit=False E=None t=1000.4 sims=19 0.1s
+  g=0.700 N= 2 hit=True E=6194987.326803093 t=1000.0 sims=7176 55.1s
+  g=0.700 N= 4 hit=True E=6511332.508805104 t=999.9 sims=29529 228.7s
+  g=0.700 N= 8 hit=True E=6399211.051231992 t=1000.0 sims=81601 628.0s
+constant reference: 0 hits

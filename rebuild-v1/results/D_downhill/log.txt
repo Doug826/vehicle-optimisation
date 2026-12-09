@@ -1,0 +1,12 @@
+start: {'route_length': 1609.344, 'target': 160.0, 'course': 'downhill', 'Ns': [1, 2, 4, 8]}
+  g=0.500 N= 1 hit=False E=None t=134.8 sims=29 0.0s
+  g=0.500 N= 2 hit=False E=None t=134.8 sims=362 0.3s
+  g=0.500 N= 4 hit=False E=None t=134.8 sims=564 0.5s
+  g=0.500 N= 8 hit=False E=None t=134.8 sims=987 0.9s
+inner search missed the target from the default g; scanning for a fallback g
+fallback g = 0.3 (constant-throttle time 113.0 s)
+  g=0.300 N= 1 hit=False E=None t=134.8 sims=22 0.0s
+  g=0.300 N= 2 hit=False E=None t=134.8 sims=309 0.3s
+  g=0.300 N= 4 hit=False E=None t=134.8 sims=458 0.5s
+  g=0.300 N= 8 hit=False E=None t=134.8 sims=806 0.8s
+constant reference: 0 hits

@@ -1,0 +1,6 @@
+start: {'route_length': 10000.0, 'target': 1100.0, 'course': 'mixed', 'Ns': [1, 2, 4, 8]}
+  g=0.500 N= 1 hit=True E=5875109.240623346 t=1100.0 sims=67 0.6s
+  g=0.500 N= 2 hit=True E=5673784.458820422 t=1100.0 sims=11831 106.9s
+  g=0.500 N= 4 hit=True E=5419790.7669212865 t=1100.0 sims=25768 232.0s
+  g=0.500 N= 8 hit=True E=5166399.500924275 t=1100.1 sims=93409 924.8s
+constant reference: 1 hits, best 0.409 at 4982882 J

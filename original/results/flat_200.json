@@ -1,4 +1,5 @@
 {
+ "penalty_fix": true,
  "script": "uni-code/Optimisation/Code/3. Minimise Energy/New folder/power curve/investigation 2a.py",
  "distance_m": 1609.344,
  "target_s": 200.0,
@@ -15,7 +16,7 @@
    "time_s": 200.09999999999292,
    "sim_calls": 253,
    "penalty_crashes": 0,
-   "runtime_s": 3.301971673965454,
+   "runtime_s": 3.106619358062744,
    "message": "Optimization terminated successfully.",
    "outer_evals": 14
   },
@@ -30,7 +31,7 @@
    "time_s": 199.99999999999292,
    "sim_calls": 486,
    "penalty_crashes": 0,
-   "runtime_s": 6.044051647186279,
+   "runtime_s": 5.829371690750122,
    "message": "Optimization terminated successfully.",
    "outer_evals": 27
   },
@@ -46,8 +47,8 @@
    ],
    "time_s": 200.09999999999292,
    "sim_calls": 2200,
-   "penalty_crashes": 2,
-   "runtime_s": 27.976539850234985,
+   "penalty_crashes": 0,
+   "runtime_s": 27.83271074295044,
    "message": "Optimization terminated successfully.",
    "outer_evals": 125
   },
@@ -68,7 +69,7 @@
    "time_s": 199.99999999999292,
    "sim_calls": 2134,
    "penalty_crashes": 0,
-   "runtime_s": 25.371809244155884,
+   "runtime_s": 25.561965227127075,
    "message": "Optimization terminated successfully.",
    "outer_evals": 118
   },
@@ -97,7 +98,7 @@
    "time_s": 200.09999999999292,
    "sim_calls": 3907,
    "penalty_crashes": 0,
-   "runtime_s": 48.73258829116821,
+   "runtime_s": 47.389315128326416,
    "message": "Optimization terminated successfully.",
    "outer_evals": 235
   }

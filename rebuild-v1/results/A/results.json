@@ -1,0 +1,126 @@
+{
+  "settings": {
+    "run": "A",
+    "route_length_m": 1000.0,
+    "target_s": 75.0,
+    "course": "flat",
+    "Ns": [
+      1,
+      2
+    ],
+    "dt_s": 0.1,
+    "terrain_lookup": "position",
+    "default_g": 0.5,
+    "max_time_s": 750.0
+  },
+  "default": {
+    "g": 0.5,
+    "total_simulations": 344,
+    "results": [
+      {
+        "N": 1,
+        "hit_target": false,
+        "energy_J": null,
+        "journey_time_s": 95.3,
+        "throttles": [
+          0.9984375000000013
+        ],
+        "ratios": [
+          1.0
+        ],
+        "simulations": 21,
+        "runtime_s": 0.019,
+        "outer_iterations": 0,
+        "outer_evaluations": 1,
+        "saving_pct": null,
+        "saving_vs_reference_pct": null
+      },
+      {
+        "N": 2,
+        "hit_target": false,
+        "energy_J": null,
+        "journey_time_s": 95.3,
+        "throttles": [
+          0.9984375000000013,
+          0.9984375000000013
+        ],
+        "ratios": [
+          1.0,
+          1.0
+        ],
+        "simulations": 323,
+        "runtime_s": 0.328,
+        "outer_iterations": 4,
+        "outer_evaluations": 15,
+        "outer_message": "Optimization terminated successfully.",
+        "outer_fun": 10000000000.0,
+        "saving_pct": null,
+        "saving_vs_reference_pct": null
+      }
+    ]
+  },
+  "default_hit_baseline": false,
+  "fallback_scan": {
+    "range": [
+      0.3,
+      0.99
+    ],
+    "step": 0.005,
+    "simulations": 139,
+    "best_g": 0.99,
+    "best_g_time_s": 96.09999999999881
+  },
+  "fallback": {
+    "g": 0.99,
+    "total_simulations": 220,
+    "results": [
+      {
+        "N": 1,
+        "hit_target": false,
+        "energy_J": null,
+        "journey_time_s": 95.2,
+        "throttles": [
+          0.9992812500000001
+        ],
+        "ratios": [
+          1.0
+        ],
+        "simulations": 15,
+        "runtime_s": 0.014,
+        "outer_iterations": 0,
+        "outer_evaluations": 1,
+        "saving_pct": null,
+        "saving_vs_reference_pct": null
+      },
+      {
+        "N": 2,
+        "hit_target": false,
+        "energy_J": null,
+        "journey_time_s": 95.2,
+        "throttles": [
+          0.9992812500000001,
+          0.9992812500000001
+        ],
+        "ratios": [
+          1.0,
+          1.0
+        ],
+        "simulations": 205,
+        "runtime_s": 0.161,
+        "outer_iterations": 4,
+        "outer_evaluations": 15,
+        "outer_message": "Optimization terminated successfully.",
+        "outer_fun": 10000000000.0,
+        "saving_pct": null,
+        "saving_vs_reference_pct": null
+      }
+    ]
+  },
+  "constant_reference": {
+    "step": 0.0005,
+    "simulations": 1799,
+    "hits": 0
+  },
+  "best": null,
+  "total_runtime_s": 3.77
+}

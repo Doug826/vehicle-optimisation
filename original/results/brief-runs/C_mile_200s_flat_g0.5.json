@@ -1,0 +1,80 @@
+{
+ "penalty_fix": true,
+ "script": "uni-code/Optimisation/Code/3. Minimise Energy/New folder/power curve/investigation 2a.py",
+ "distance_m": 1609.344,
+ "target_s": 200.0,
+ "terrain": "1",
+ "start_guess": 0.5,
+ "runs": [
+  {
+   "n_sections": 1,
+   "energy_J": 351481.34320437943,
+   "feasible": true,
+   "throttles": [
+    0.6463183593750004
+   ],
+   "time_s": 200.09999999999292,
+   "sim_calls": 293,
+   "penalty_crashes": 0,
+   "runtime_s": 4.507728576660156,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 11
+  },
+  {
+   "n_sections": 2,
+   "energy_J": 357630.92715000716,
+   "feasible": true,
+   "throttles": [
+    0.6404685974121096,
+    0.6689834594726566
+   ],
+   "time_s": 199.99999999999292,
+   "sim_calls": 556,
+   "penalty_crashes": 0,
+   "runtime_s": 7.847383260726929,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 22
+  },
+  {
+   "n_sections": 4,
+   "energy_J": 352676.1731424845,
+   "feasible": true,
+   "throttles": [
+    0.6417349243164064,
+    0.6417349243164064,
+    0.6717459106445315,
+    0.6362329101562504
+   ],
+   "time_s": 199.99999999999292,
+   "sim_calls": 877,
+   "penalty_crashes": 0,
+   "runtime_s": 13.653772592544556,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 35
+  },
+  {
+   "n_sections": 8,
+   "energy_J": 10000000000.0,
+   "feasible": false,
+   "throttles": null,
+   "time_s": null,
+   "sim_calls": 1001,
+   "penalty_crashes": 0,
+   "runtime_s": 16.486937284469604,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 39
+  },
+  {
+   "n_sections": 16,
+   "energy_J": 10000000000.0,
+   "feasible": false,
+   "throttles": null,
+   "time_s": null,
+   "sim_calls": 1789,
+   "penalty_crashes": 0,
+   "runtime_s": 29.203060150146484,
+   "message": "Optimization terminated successfully.",
+   "outer_evals": 71
+  }
+ ]
+}

@@ -28,10 +28,10 @@ As found, the script is set to a 2 km route, a 200 s target, a single section an
 
 [`run_original.py`](run_original.py) loads `investigation 2a.py` and runs its own functions (`simulate`, the gear checks and `timeObjective`) unchanged. Like the bottom of the original file, it only supplies the run settings: a 1-mile route, the target time, the number of sections and the course. It then runs the outer Nelder-Mead with the original's options (`xatol` 0.01, `fatol` 1000 J, starting from equal ratios).
 
-I needed two workarounds to get results. Both are in the runner, not the original code:
+I needed two workarounds to get results. Both are in the runner, not in the files:
 
-1. **Starting throttle.** The original hard-codes a starting throttle of 0.5. From there its inner Nelder-Mead gets stuck on the jumps that gear changes cause in the time curve. Asked for 160 s, it stops at about 222 s and every profile gets the penalty. The runner starts from the constant throttle that comes closest to the target instead (0.93, 0.78 and 0.645 for 130, 160 and 200 s). v2 of the rebuild ran into the same problem and fixed it by retrying from several starting throttles.
-2. **Penalty return.** When a throttle leaves (0.1, 1), the inner `scaling()` returns a tuple `(1e10, None)` instead of a number, and scipy stops with an error. The runner scores that profile as 1e10, which is what the code intended. This happened 0 to 38 times per run (`penalty_crashes` in the results).
+1. **Starting throttle.** The original hard-codes a starting throttle of 0.5. From there its inner Nelder-Mead often gets stuck on the jumps that gear changes cause in the time curve. Asked for 160 s, it stops at about 222 s and every profile gets the penalty. By default the runner starts from the constant throttle that comes closest to the target instead (0.93, 0.78 and 0.645 for 130, 160 and 200 s). `--guess 0.5` runs it as written.
+2. **Penalty return.** When a throttle leaves (0.1, 1), the inner `scaling()` returns a tuple `(1e10, None)` instead of a number, and scipy stops with an error. By default the runner changes that one line, in memory only, to return `1e10`, which is clearly what was meant. `--as-written-penalty` keeps the tuple: the runner then catches the error and scores the whole ratio vector as 1e10. That throws out any profile whose time match strays past full throttle along the way, which rules out most profiles with a section near full throttle and lowers the savings a lot. Those results are in `results/as-written-penalty/`.
 
 ## Things to know about the original model
 
@@ -42,15 +42,19 @@ I needed two workarounds to get results. Both are in the runner, not the origina
 
 ## Results (`results/`)
 
-Flat mile, saving against the time-matched constant throttle:
+Flat mile, saving against the time-matched constant throttle (penalty fixed, start from the closest constant throttle):
 
 | Target | N = 2 | N = 4 | N = 8 | N = 16 | Simulations (N = 16) |
 | --- | --- | --- | --- | --- | --- |
-| 130 s | 16.9% | 2.4% | 2.5% | 1.0% | 2,004 |
-| 160 s | 20.6% | 15.0% | 9.9% | 2.1% | 2,813 |
+| 130 s | 25.1% | 29.0% | 11.4% | 5.6% | 5,107 |
+| 160 s | 26.5% | 17.3% | 13.6% | 2.1% | 2,813 |
 | 200 s | 6.6% | 9.1% | 5.6% | 2.8% | 3,907 |
 
-More sections should never do worse than fewer, because a finer profile can copy a coarser one. These results get worse as N goes up, which shows the search stopping early rather than a real effect. The outer search ends as soon as an iteration improves by less than 1 kJ, after a few hundred to a few thousand simulations.
+With the penalty as written (`results/as-written-penalty/`), the best savings are 16.9%, 20.6% and 9.1%.
+
+More sections should never do worse than fewer, because a finer profile can copy a coarser one. These results get worse as N goes up, which shows the search stopping early rather than a real effect. The outer search ends as soon as an iteration improves by less than 1 kJ.
+
+`results/brief-runs/` has the other runs from the [build brief](../briefs/original-method-brief.md), each from the default 0.5 start (`_g0.5`) and from the closest constant throttle (`_gscan`). 1 km in 75 s can't be reached at all: the fastest this model covers 1 km is about 95 s, so the saved 1 km / 75 s plots in `uni-code/Optimisation/Code/3. Minimise Energy/Results/` probably come from an earlier version of the model. The uphill mile isn't there, because the original loops forever once the car stalls on the hill (it has no time limit).
 
 Each JSON file has the energy, final throttles, journey time, simulation count and runtime for every N. To re-run (about 1-2 minutes each):
 

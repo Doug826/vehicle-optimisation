@@ -1,0 +1,104 @@
+[E] start: {'route_length': 10000.0, 'target': 1100.0, 'course': 'mixed', 'Ns': [1, 2, 4, 8]}[E_1000] start: {'route_length': 10000.0, 'target': 1000.0, 'course': 'mixed', 'Ns': [1, 2, 4, 8]}
+
+[E]   g=0.500 N= 1 hit=True E=5875109.240623346 t=1100.0 sims=67 0.6s
+[E_1000]   g=0.500 N= 1 hit=False E=None t=1057.4 sims=125 1.1s
+[E_1000]   g=0.500 N= 2 hit=False E=None t=1057.4 sims=2036 17.5s
+[E_1000]   g=0.500 N= 4 hit=False E=None t=1057.4 sims=2411 21.1s
+[E_1000]   g=0.500 N= 8 hit=False E=None t=1057.4 sims=3712 32.6s
+[E_1000] inner search missed the target from the default g; scanning for a fallback g
+[E_1000] fallback g = 0.7 (constant-throttle time 995.0 s)
+[E_1000]   g=0.700 N= 1 hit=False E=None t=1000.4 sims=19 0.1s
+[E]   g=0.500 N= 2 hit=True E=5673784.458820422 t=1100.0 sims=11831 106.9s
+[E_1000]   g=0.700 N= 2 hit=True E=6194987.326803093 t=1000.0 sims=7176 55.1s
+[E]   g=0.500 N= 4 hit=True E=5419790.7669212865 t=1100.0 sims=25768 232.0s
+[E_1000]   g=0.700 N= 4 hit=True E=6511332.508805104 t=999.9 sims=29529 228.7s
+[E_1000]   g=0.700 N= 8 hit=True E=6399211.051231992 t=1000.0 sims=81601 628.0s
+[E_1000] constant reference: 0 hits
+[C_200] start: {'route_length': 1609.344, 'target': 200.0, 'course': 'flat', 'Ns': [1, 2, 4, 8, 16]}
+[C_200]   g=0.500 N= 1 hit=False E=None t=221.8 sims=20 0.0s
+[C_200]   g=0.500 N= 2 hit=True E=357630.9271500072 t=200.0 sims=508 0.9s
+[C_200]   g=0.500 N= 4 hit=True E=352676.1731424845 t=200.0 sims=819 1.5s
+[C_200]   g=0.500 N= 8 hit=False E=None t=221.8 sims=941 1.8s
+[C_200]   g=0.500 N=16 hit=False E=None t=221.8 sims=1697 3.2s
+[C_200] inner search missed the target from the default g; scanning for a fallback g
+[C_200] fallback g = 0.645 (constant-throttle time 200.6 s)
+[C_200]   g=0.645 N= 1 hit=True E=351651.0487933517 t=200.0 sims=18 0.0s
+[C_200]   g=0.645 N= 2 hit=True E=328082.1957863222 t=200.0 sims=440 0.6s
+[C_200]   g=0.645 N= 4 hit=True E=328446.731567011 t=200.1 sims=1208 1.8s
+[C_200]   g=0.645 N= 8 hit=True E=331664.03143607994 t=200.0 sims=1992 2.9s
+[C_200]   g=0.645 N=16 hit=True E=341086.0910362401 t=200.1 sims=4051 6.1s
+[C_200] constant reference: 1 hits, best 0.6465 at 351611 J
+[C_160] start: {'route_length': 1609.344, 'target': 160.0, 'course': 'flat', 'Ns': [1, 2, 4, 8, 16]}
+[C_160]   g=0.500 N= 1 hit=False E=None t=221.8 sims=20 0.0s
+[C_160]   g=0.500 N= 2 hit=True E=509328.6124854263 t=160.1 sims=772 1.2s
+[C_160]   g=0.500 N= 4 hit=False E=None t=221.8 sims=586 1.1s
+[C_160]   g=0.500 N= 8 hit=False E=None t=221.8 sims=941 1.8s
+[C_160]   g=0.500 N=16 hit=False E=None t=221.8 sims=1697 3.2s
+[C_160] inner search missed the target from the default g; scanning for a fallback g
+[C_160] fallback g = 0.78 (constant-throttle time 159.9 s)
+[C_160]   g=0.780 N= 1 hit=True E=496733.46153523115 t=160.1 sims=12 0.0s
+[C_160]   g=0.780 N= 2 hit=True E=364561.698525981 t=160.1 sims=814 0.9s
+[C_160]   g=0.780 N= 4 hit=True E=410311.3118531255 t=160.1 sims=1335 1.6s
+[C_160]   g=0.780 N= 8 hit=True E=460697.3913239051 t=160.1 sims=2092 2.4s
+[C_160]   g=0.780 N=16 hit=True E=488973.9775011535 t=160.1 sims=1669 1.9s
+[C_160] constant reference: 3 hits, best 0.779 at 497069 J
+[C_130] start: {'route_length': 1609.344, 'target': 130.0, 'course': 'flat', 'Ns': [1, 2, 4, 8, 16]}
+[C_130]   g=0.500 N= 1 hit=False E=None t=221.8 sims=20 0.0s
+[C_130]   g=0.500 N= 2 hit=True E=780634.109436813 t=130.1 sims=724 1.1s
+[C_130]   g=0.500 N= 4 hit=True E=767240.8633505794 t=130.1 sims=1017 1.7s
+[C_130]   g=0.500 N= 8 hit=False E=None t=221.8 sims=941 1.8s
+[C_130]   g=0.500 N=16 hit=False E=None t=221.8 sims=1697 3.3s
+[C_130] inner search missed the target from the default g; scanning for a fallback g
+[C_130] fallback g = 0.93 (constant-throttle time 130.2 s)
+[C_130]   g=0.930 N= 1 hit=True E=761772.3970850728 t=130.0 sims=16 0.0s
+[C_130]   g=0.930 N= 2 hit=True E=569338.7519071129 t=130.1 sims=767 0.7s
+[C_130]   g=0.930 N= 4 hit=True E=540210.1398689828 t=130.1 sims=1617 1.5s
+[C_130]   g=0.930 N= 8 hit=True E=673869.2110115936 t=130.1 sims=2004 1.9s
+[C_130]   g=0.930 N=16 hit=True E=715010.5993196853 t=130.1 sims=5639 5.5s
+[C_130] constant reference: 3 hits, best 0.931 at 761898 J
+[B] start: {'route_length': 2000.0, 'target': 200.0, 'course': 'flat', 'Ns': [1, 2, 4, 8]}
+[B]   g=0.500 N= 1 hit=False E=None t=267.1 sims=27 0.1s
+[B]   g=0.500 N= 2 hit=False E=None t=267.1 sims=363 0.8s
+[B]   g=0.500 N= 4 hit=False E=None t=267.1 sims=533 1.1s
+[B]   g=0.500 N= 8 hit=False E=None t=267.1 sims=1002 2.1s
+[B] inner search missed the target from the default g; scanning for a fallback g
+[B] fallback g = 0.725 (constant-throttle time 199.5 s)
+[B]   g=0.725 N= 1 hit=False E=None t=200.5 sims=10 0.0s
+[B]   g=0.725 N= 2 hit=True E=436147.48871113267 t=200.0 sims=660 0.9s
+[B]   g=0.725 N= 4 hit=True E=427717.6302513531 t=200.0 sims=1434 2.0s
+[B]   g=0.725 N= 8 hit=True E=464052.020637667 t=199.9 sims=5154 6.9s
+[B] constant reference: 2 hits, best 0.7235 at 557640 J
+[D_uphill] start: {'route_length': 1609.344, 'target': 160.0, 'course': 'uphill', 'Ns': [1, 2, 4, 8]}
+[D_uphill]   g=0.500 N= 1 hit=False E=None t=328.3 sims=45 0.1s
+[D_uphill]   g=0.500 N= 2 hit=False E=None t=328.3 sims=481 1.4s
+[D_uphill]   g=0.500 N= 4 hit=False E=None t=328.3 sims=827 2.4s
+[D_uphill]   g=0.500 N= 8 hit=False E=None t=328.3 sims=1472 4.3s
+[D_uphill] inner search missed the target from the default g; scanning for a fallback g
+[D_uphill] fallback g = 0.8 (constant-throttle time 263.5 s)
+[D_uphill]   g=0.800 N= 1 hit=False E=None t=259.5 sims=29 0.2s
+[D_uphill]   g=0.800 N= 2 hit=False E=None t=259.5 sims=447 1.5s
+[D_uphill]   g=0.800 N= 4 hit=False E=None t=259.5 sims=773 3.0s
+[D_uphill]   g=0.800 N= 8 hit=False E=None t=259.5 sims=1201 5.2s
+[D_uphill] constant reference: 0 hits
+[D_downhill] start: {'route_length': 1609.344, 'target': 160.0, 'course': 'downhill', 'Ns': [1, 2, 4, 8]}
+[D_downhill]   g=0.500 N= 1 hit=False E=None t=134.8 sims=29 0.0s
+[D_downhill]   g=0.500 N= 2 hit=False E=None t=134.8 sims=362 0.3s
+[D_downhill]   g=0.500 N= 4 hit=False E=None t=134.8 sims=564 0.5s
+[D_downhill]   g=0.500 N= 8 hit=False E=None t=134.8 sims=987 0.9s
+[D_downhill] inner search missed the target from the default g; scanning for a fallback g
+[D_downhill] fallback g = 0.3 (constant-throttle time 113.0 s)
+[D_downhill]   g=0.300 N= 1 hit=False E=None t=134.8 sims=22 0.0s
+[D_downhill]   g=0.300 N= 2 hit=False E=None t=134.8 sims=309 0.3s
+[D_downhill]   g=0.300 N= 4 hit=False E=None t=134.8 sims=458 0.5s
+[D_downhill]   g=0.300 N= 8 hit=False E=None t=134.8 sims=806 0.8s
+[D_downhill] constant reference: 0 hits
+[A] start: {'route_length': 1000.0, 'target': 75.0, 'course': 'flat', 'Ns': [1, 2]}
+[A]   g=0.500 N= 1 hit=False E=None t=95.3 sims=21 0.0s
+[A]   g=0.500 N= 2 hit=False E=None t=95.3 sims=323 0.3s
+[A] inner search missed the target from the default g; scanning for a fallback g
+[A] fallback g = 0.99 (constant-throttle time 96.1 s)
+[A]   g=0.990 N= 1 hit=False E=None t=95.2 sims=15 0.0s
+[A]   g=0.990 N= 2 hit=False E=None t=95.2 sims=205 0.2s
+[A] constant reference: 0 hits
+[E]   g=0.500 N= 8 hit=True E=5166399.500924275 t=1100.1 sims=93409 924.8s
+[E] constant reference: 1 hits, best 0.409 at 4982882 J

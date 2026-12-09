@@ -1,0 +1,14 @@
+start: {'route_length': 1609.344, 'target': 200.0, 'course': 'flat', 'Ns': [1, 2, 4, 8, 16]}
+  g=0.500 N= 1 hit=False E=None t=221.8 sims=20 0.0s
+  g=0.500 N= 2 hit=True E=357630.9271500072 t=200.0 sims=508 0.9s
+  g=0.500 N= 4 hit=True E=352676.1731424845 t=200.0 sims=819 1.5s
+  g=0.500 N= 8 hit=False E=None t=221.8 sims=941 1.8s
+  g=0.500 N=16 hit=False E=None t=221.8 sims=1697 3.2s
+inner search missed the target from the default g; scanning for a fallback g
+fallback g = 0.645 (constant-throttle time 200.6 s)
+  g=0.645 N= 1 hit=True E=351651.0487933517 t=200.0 sims=18 0.0s
+  g=0.645 N= 2 hit=True E=328082.1957863222 t=200.0 sims=440 0.6s
+  g=0.645 N= 4 hit=True E=328446.731567011 t=200.1 sims=1208 1.8s
+  g=0.645 N= 8 hit=True E=331664.03143607994 t=200.0 sims=1992 2.9s
+  g=0.645 N=16 hit=True E=341086.0910362401 t=200.1 sims=4051 6.1s
+constant reference: 1 hits, best 0.6465 at 351611 J

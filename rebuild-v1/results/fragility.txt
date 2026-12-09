@@ -1,0 +1,47 @@
+
+========================================================================
+1. On the 3% uphill the car cannot pull away below throttle ~0.52, and rolls backwards
+========================================================================
+1st-gear force at rest per unit throttle: 929.3 N; uphill resistance at rest: 482.4 N
+throttle 0.5 for 60 s: speed stays 0.0 m/s, position -0.046 m, energy -21.6 J (negative: the 'drive force x dx' sum counts rolling back)
+with the no_reverse fix switch: position 0.000 m, energy 0.0 J
+Speed is clamped at 0, but dx = v dt + a dt^2/2 is still negative when a < 0, so the car creeps backwards. Without index clamping, floor(x/10) = -1 would read the LAST terrain cell in Python (and the section index likewise); this build clamps both to 0.
+
+========================================================================
+2. Position update uses the NEW speed plus a dt^2/2
+========================================================================
+v0=10, a=1: brief dx = 1.0150 m, exact constant-acceleration dx = 1.0050 m (extra a dt^2 = 0.0100 m per step)
+flat mile at 0.9: simulated distance 1611.5 m vs trapezoid of the speed trace 1609.1 m
+
+========================================================================
+3. Upshift power check compares kW x dt with J, so it almost never blocks a shift
+========================================================================
+units=kw: flat mile at 0.9 takes 135.1 s, top speed 24.0 m/s, max rpm 1841, steps per gear {1: 1, 2: 66, 3: 46, 4: 75, 5: 104, 6: 1060}
+units=w: flat mile at 0.9 takes 53.2 s, top speed 47.4 m/s, max rpm 7332, steps per gear {1: 32, 2: 71, 3: 430}
+With kW the car is in 6th gear at about 8 m/s and ~600 rpm, where torque is held at its 1000 rpm value; it lugs, which is why the brief's targets are slow.
+
+========================================================================
+4. Journey time is a jagged, non-monotonic function of throttle
+========================================================================
+flat 2000 m: 0.50:279.8 0.51:276.0 0.52:273.8 0.53:269.7 0.54:269.6 0.55:272.4 0.56:267.6 0.57:284.4 0.58:278.4 0.59:272.6 0.60:264.2 0.61:256.7 0.62:249.7 0.63:243.5 0.64:237.6 0.65:232.3 0.66:227.3 0.67:222.5 0.68:218.1 0.69:213.8 0.70:209.7
+mixed 10000 m: 0.50:1057.8 0.51:1070.4 0.52:1076.7 0.53:1079.6 0.54:1074.5 0.55:1083.3 0.56:1082.4 0.57:1114.1 0.58:1106.9 0.59:1092.1 0.60:1086.8 0.61:1075.2 0.62:1066.7 0.63:1058.6 0.64:1050.1 0.65:1038.4 0.66:1031.7 0.67:1028.1 0.68:1019.0 0.69:1015.1 0.70:995.0
+mixed 10 km at throttle 0.5: 1057.8 s
+mixed 10 km at throttle 0.5005: 1070.4 s
+mixed 10 km at throttle 0.501: 1068.9 s
+So the inner Nelder-Mead often stops in a local dip, and a 0.1 s window is hit by only a few isolated throttles (see constant_reference in each results.json).
+
+========================================================================
+5. Adding 0.1 s thousands of times drifts; a strict |t - T| <= 0.1 test would reject exact hits
+========================================================================
+clock drift after 20001 steps: 7.2e-10 s. For 963 of the integer targets 1..2000 s, a journey that ends exactly one step (0.1 s) late fails a strict |t - T| <= 0.1 test because of float error. This build allows 1e-9 s of slack.
+
+========================================================================
+6. The outer search is over-parameterised and stops early
+========================================================================
+ratios all 1 vs all 2 give the same throttles after scaling (0.5000 vs 0.5000) and energies 515090 vs 515090 J: one direction of the N-dim search does nothing.
+fatol = 1000 J is under 0.3% of these energies, but Nelder-Mead in 8-16 dimensions over a jagged objective still stops in poor points: see results, where N = 8 or 16 can be worse than N = 4 although it could copy the N = 4 answer.
+
+========================================================================
+7. start-only terrain lookup turns every course into its first cell's grade
+========================================================================
+mixed 10 km at 0.9: by position 610.7 s / 8089 kJ; start-only 352.3 s / 7644 kJ; flat 352.3 s / 7644 kJ

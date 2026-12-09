@@ -1,0 +1,34 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/claude/cleanroom/build
+plugins: anyio-4.15.1, platformdirs-4.13.5
+collecting ... collected 25 items
+
+tests/test_model.py::test_resistance_flat_by_hand PASSED                 [  4%]
+tests/test_model.py::test_resistance_slope_by_hand PASSED                [  8%]
+tests/test_model.py::test_zero_throttle_flat_comes_to_rest PASSED        [ 12%]
+tests/test_model.py::test_efficiency_by_hand[2000-0.552] PASSED          [ 16%]
+tests/test_model.py::test_efficiency_by_hand[1049-0.388] PASSED          [ 20%]
+tests/test_model.py::test_efficiency_by_hand[1050-0.40638] PASSED        [ 24%]
+tests/test_model.py::test_efficiency_by_hand[5227-0.78112] PASSED        [ 28%]
+tests/test_model.py::test_efficiency_by_hand[0-0.18] PASSED              [ 32%]
+tests/test_model.py::test_efficiency_by_hand[20000-0.0] PASSED           [ 36%]
+tests/test_model.py::test_interpolation_by_hand[1050-127.1-14.05] PASSED [ 40%]
+tests/test_model.py::test_interpolation_by_hand[1025-123.05-13.275] PASSED [ 44%]
+tests/test_model.py::test_interpolation_by_hand[4650-169.75-82.65] PASSED [ 48%]
+tests/test_model.py::test_interpolation_by_hand[500-119.0-12.5] PASSED   [ 52%]
+tests/test_model.py::test_interpolation_by_hand[7000-121.6-82.8] PASSED  [ 56%]
+tests/test_model.py::test_interpolation_by_hand[6500-121.6-82.8] PASSED  [ 60%]
+tests/test_model.py::test_tyre PASSED                                    [ 64%]
+tests/test_model.py::test_time_is_multiple_of_dt[flat-1000.0-thr0] PASSED [ 68%]
+tests/test_model.py::test_time_is_multiple_of_dt[flat-1609.344-thr1] PASSED [ 72%]
+tests/test_model.py::test_time_is_multiple_of_dt[downhill-1609.344-thr2] PASSED [ 76%]
+tests/test_model.py::test_time_is_multiple_of_dt[mixed-10000.0-thr3] PASSED [ 80%]
+tests/test_model.py::test_inner_search_known_answer_at_start PASSED      [ 84%]
+tests/test_model.py::test_inner_search_known_answer_elsewhere PASSED     [ 88%]
+tests/test_model.py::test_inner_search_impossible_target PASSED          [ 92%]
+tests/test_model.py::test_illegal_throttle_costs_no_simulation PASSED    [ 96%]
+tests/test_model.py::test_start_only_lookup_reads_cell_zero PASSED       [100%]
+
+============================== 25 passed in 0.45s ==============================

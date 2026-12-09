@@ -1,0 +1,9 @@
+block,g,N,hit_target,energy_J,journey_time_s,saving_pct,saving_vs_reference_pct,simulations,runtime_s
+default,0.5,1,False,,1057.4,,,125,1.068
+default,0.5,2,False,,1057.4,,,2036,17.506
+default,0.5,4,False,,1057.4,,,2411,21.098
+default,0.5,8,False,,1057.4,,,3712,32.635
+fallback,0.7,1,False,,1000.4,,,19,0.147
+fallback,0.7,2,True,6194987.326803093,1000.0,,,7176,55.081
+fallback,0.7,4,True,6511332.508805104,999.9,,,29529,228.663
+fallback,0.7,8,True,6399211.051231992,1000.0,,,81601,628.024

@@ -1,356 +1,240 @@
-"""Fiesta energy-optimisation reconstruction.
+"""Run everything in section 7 of the brief.
 
-    python run.py quick        # fast end-to-end example (1/2/4 sections, small budgets)
-    python run.py full         # full 1/2/4/8/16 sweep on every sweep route + reference case
-    python run.py perf         # 0-60 / 0-100 / top speed / gear-hunting checks
-    python run.py calibrate    # fit frontal area + shift time to Ford's published figures
-    python run.py sensitivity  # how declared assumptions move the rolling N=8 saving
-    python run.py visuals      # journey dashboards from results/full
-    python run.py replay DIR   # replay a saved reference case and compare
+    python run.py                      # all runs, default settings
+    python run.py --runs B C_160       # just some runs
+    python run.py --jobs 2             # two runs at a time
+    python run.py --terrain-lookup start-only --out results_start_only
+
+Each run writes results/<run>/results.json, summary.md, summary.csv and plots,
+and results/summary.md collects the tables.
 """
-from __future__ import annotations
 
 import argparse
 import csv
 import json
-import platform
-import shutil
+import os
 import sys
 import time
-from pathlib import Path
+from multiprocessing import Pool
 
-import numpy as np
+from carsim import make_course, simulate
+from carsim.optimise import Optimiser, closest_constant_throttle, constant_reference
+from carsim import plots
 
-from fiesta import model as M
-from fiesta.config import ROOT, Case, load_config
-from fiesta.optimise import constant_baseline, optimise_profile
-from fiesta import performance as perf
-from fiesta import plots
+MILE = 1609.344
+E_TARGET = 1100.0  # s, chosen for run E; see DECISIONS.md
 
-RESULTS = ROOT / "results"
+RUNS = {
+    "A": dict(route_length=1000.0, target=75.0, course="flat", Ns=[1, 2]),
+    "B": dict(route_length=2000.0, target=200.0, course="flat", Ns=[1, 2, 4, 8]),
+    "C_130": dict(route_length=MILE, target=130.0, course="flat", Ns=[1, 2, 4, 8, 16]),
+    "C_160": dict(route_length=MILE, target=160.0, course="flat", Ns=[1, 2, 4, 8, 16]),
+    "C_200": dict(route_length=MILE, target=200.0, course="flat", Ns=[1, 2, 4, 8, 16]),
+    "D_uphill": dict(route_length=MILE, target=160.0, course="uphill", Ns=[1, 2, 4, 8]),
+    "D_downhill": dict(route_length=MILE, target=160.0, course="downhill", Ns=[1, 2, 4, 8]),
+    "E": dict(route_length=10000.0, target=E_TARGET, course="mixed", Ns=[1, 2, 4, 8]),
+    # supplementary: the first target tried for E, kept to show how much the
+    # outcome depends on the exact target on this course
+    "E_1000": dict(route_length=10000.0, target=1000.0, course="mixed", Ns=[1, 2, 4, 8]),
+}
+
+# heaviest first, so two workers finish at about the same time
+ORDER = ["E_1000", "E", "C_200", "C_160", "C_130", "B", "D_uphill", "D_downhill", "A"]
 
 
-# --------------------------------------------------------------------------- helpers
-def versions() -> dict:
-    import matplotlib, scipy
-    out = {"python": sys.version.split()[0], "platform": platform.platform(),
-           "numpy": np.__version__, "scipy": scipy.__version__, "matplotlib": matplotlib.__version__}
-    try:
-        import numba
-        out["numba"] = numba.__version__
-    except Exception:
-        out["numba"] = None
+def run_block(cfg, grades, g, opts, log):
+    opt = Optimiser(cfg["route_length"], grades, cfg["target"], g=g,
+                    terrain_lookup=opts["terrain_lookup"], sim_kwargs=opts["sim_kwargs"])
+    rows = []
+    for n in cfg["Ns"]:
+        row = opt.optimise(n)
+        rows.append(row)
+        log(f"  g={g:.3f} N={n:2d} hit={row['hit_target']} "
+            f"E={row['energy_J']} t={row['journey_time_s']} sims={row['simulations']} "
+            f"{row['runtime_s']:.1f}s")
+    base = rows[0]["energy_J"] if rows[0]["hit_target"] else None
+    for row in rows:
+        if base is not None and row["hit_target"]:
+            row["saving_pct"] = 100.0 * (1.0 - row["energy_J"] / base)
+        else:
+            row["saving_pct"] = None
+    return {"g": g, "total_simulations": opt.sim_count, "results": rows}
+
+
+def table_lines(block, label):
+    out = [f"**{label}** (starting throttle g = {block['g']:.3f})", "",
+           "| N | Hit target | Energy (kJ) | Time (s) | Saving (%) | Saving vs scan (%) | Simulations | Runtime (s) |",
+           "| ---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for r in block["results"]:
+        e = f"{r['energy_J'] / 1000:.2f}" if r["energy_J"] is not None else "-"
+        t = f"{r['journey_time_s']:.1f}" if r["journey_time_s"] is not None else "-"
+        s = f"{r['saving_pct']:.2f}" if r["saving_pct"] is not None else "-"
+        sr = r.get("saving_vs_reference_pct")
+        sr = f"{sr:.2f}" if sr is not None else "-"
+        out.append(f"| {r['N']} | {'yes' if r['hit_target'] else 'no'} | {e} | {t} | {s} | {sr} | "
+                   f"{r['simulations']} | {r['runtime_s']:.1f} |")
+    out.append("")
     return out
 
 
-def write_trace(path: Path, d: dict):
-    cols = M.TRACE_COLS
-    arr = np.column_stack([d[c] for c in cols])
-    np.savetxt(path, arr, delimiter=",", header=",".join(cols), comments="", fmt="%.9g")
+def do_run(args):
+    name, opts = args
+    cfg = RUNS[name]
+    outdir = os.path.join(opts["out"], name)
+    os.makedirs(outdir, exist_ok=True)
+    lines = []
 
+    def log(msg):
+        lines.append(msg)
+        print(f"[{name}] {msg}", flush=True)
 
-def write_table(path_csv: Path, path_md: Path, rows: list[dict], cols: list[str]):
-    with open(path_csv, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
-        w.writeheader()
-        w.writerows(rows)
-
-    def fmt(v):
-        if isinstance(v, float):
-            return f"{v:.3f}" if abs(v) < 1000 else f"{v:.0f}"
-        return str(v)
-    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
-    lines += ["| " + " | ".join(fmt(r.get(c, "")) for c in cols) + " |" for r in rows]
-    path_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
-def hill_marks(case: Case):
-    rt = case.cfg["routes"][case.route]
-    k = rt.get("steep_approach_segment_index")
-    if k is None:
-        return None
-    return (k * case.seg_len, (k + 1) * case.seg_len, (k + 1) * case.seg_len)
-
-
-def speed_at(d, x):
-    return float(np.interp(x, d["x_m"], d["v_m_s"]) * 3.6)
-
-
-def hill_behaviour(case: Case, d: dict) -> dict | None:
-    """Let the trace say whether speed is built before the climb and shed near the top."""
-    rt = case.cfg["routes"][case.route]
-    k = rt.get("steep_approach_segment_index")
-    if k is None:
-        return None
-    g = case.grades
-    foot_seg = k
-    while foot_seg > 0 and g[foot_seg - 1] > 0:
-        foot_seg -= 1
-    foot = foot_seg * case.seg_len
-    crest = (k + 1) * case.seg_len
-    xs = d["x_m"]
-    on_climb = (xs >= foot) & (xs <= crest)
-    v_before = speed_at(d, max(foot - case.seg_len, 0))
-    v_foot = speed_at(d, foot)
-    v_crest = speed_at(d, crest)
-    v_crest_m100 = speed_at(d, crest - 100)
-    thr_before = float(np.mean(d["throttle"][(xs >= foot - case.seg_len) & (xs < foot)]))
-    thr_top = float(np.mean(d["throttle"][(xs >= crest - 100) & (xs < crest)]))
-    steep = k * case.seg_len
-    thr_approach = float(np.mean(d["throttle"][(xs >= foot) & (xs < steep)])) if steep > foot else np.nan
-    thr_steep = float(np.mean(d["throttle"][(xs >= steep) & (xs < crest)]))
-    v_steep = speed_at(d, steep)
-    return {
-        "climb_foot_m": foot, "steep_entry_m": steep, "crest_m": crest,
-        "mean_throttle_on_approach": thr_approach, "mean_throttle_on_steep_section": thr_steep,
-        "speed_kmh_at_steep_entry": v_steep,
-        "builds_speed_into_steep_section": v_steep > max(v_foot, v_before) + 0.5,
-        "speed_kmh_one_segment_before_foot": v_before, "speed_kmh_at_foot": v_foot,
-        "min_speed_kmh_on_climb": float(d["v_m_s"][on_climb].min() * 3.6),
-        "speed_kmh_100m_before_crest": v_crest_m100, "speed_kmh_at_crest": v_crest,
-        "mean_throttle_segment_before_foot": thr_before, "mean_throttle_last_100m_of_climb": thr_top,
-        "builds_speed_before_hill": v_foot > v_before + 0.5,
-        "sheds_speed_near_top": v_crest < v_crest_m100 - 0.5,
+    t0 = time.perf_counter()
+    grades = make_course(cfg["course"], cfg["route_length"])
+    settings = {
+        "run": name, "route_length_m": cfg["route_length"], "target_s": cfg["target"],
+        "course": cfg["course"], "Ns": cfg["Ns"], "dt_s": 0.1,
+        "terrain_lookup": opts["terrain_lookup"], "default_g": opts["g"],
+        "max_time_s": 10.0 * cfg["target"], **opts["sim_kwargs"],
     }
+    out = {"settings": settings}
+    log(f"start: {cfg}")
+    out["default"] = run_block(cfg, grades, opts["g"], opts, log)
+    out["default_hit_baseline"] = out["default"]["results"][0]["hit_target"]
 
+    if not out["default_hit_baseline"]:
+        log("inner search missed the target from the default g; scanning for a fallback g")
+        g2, t2, nscan = closest_constant_throttle(
+            cfg["route_length"], grades, cfg["target"],
+            terrain_lookup=opts["terrain_lookup"], sim_kwargs=opts["sim_kwargs"])
+        out["fallback_scan"] = {"range": [0.30, 0.99], "step": 0.005, "simulations": nscan,
+                                "best_g": g2, "best_g_time_s": t2}
+        if g2 is None:
+            log("no constant throttle in the scan finished the route; no fallback run")
+        else:
+            log(f"fallback g = {g2} (constant-throttle time {t2:.1f} s)")
+            out["fallback"] = run_block(cfg, grades, g2, opts, log)
 
-def row_for(route, n, r, base_E, extra):
-    return {
-        "route": route, "n_sections": n, "status": r.status_name,
-        "time_s": r.time_s, "energy_kJ": r.energy_J / 1e3,
-        "finish_speed_kmh": r.finish_speed_m_s * 3.6, "shifts": r.shifts,
-        "saving_percent": 100 * (base_E - r.energy_J) / base_E, **extra,
-    }
+    # best result across both blocks: the hit with the least energy
+    ref = constant_reference(cfg["route_length"], grades, cfg["target"],
+                             terrain_lookup=opts["terrain_lookup"], sim_kwargs=opts["sim_kwargs"])
+    out["constant_reference"] = ref
+    for key in ("default", "fallback"):
+        if key in out:
+            for r in out[key]["results"]:
+                r["saving_vs_reference_pct"] = (
+                    100.0 * (1.0 - r["energy_J"] / ref["energy_J"])
+                    if (r["hit_target"] and ref["hits"]) else None)
+    log(f"constant reference: {ref['hits']} hits"
+        + (f", best {ref['best_throttle']} at {ref['energy_J']:.0f} J" if ref["hits"] else ""))
 
+    best = None
+    for key in ("default", "fallback"):
+        if key in out:
+            for r in out[key]["results"]:
+                if r["hit_target"] and (best is None or r["energy_J"] < best[1]["energy_J"]):
+                    best = (key, r)
+    md = [f"# Run {name}", "",
+          f"Route {cfg['route_length']:g} m, target {cfg['target']:g} s, course {cfg['course']}, "
+          f"terrain lookup {opts['terrain_lookup']}.", ""]
+    md += table_lines(out["default"], "Default starting throttle")
+    if "fallback_scan" in out:
+        fs = out["fallback_scan"]
+        if fs["best_g"] is None:
+            md += ["The inner search missed the target from g = 0.5, and no constant throttle "
+                   "in 0.30-0.99 finished the route, so there is no fallback run.", ""]
+        else:
+            md += [f"The inner search missed the target from g = {opts['g']}. The constant "
+                   f"throttle closest to the target is {fs['best_g']:.3f} "
+                   f"({fs['best_g_time_s']:.1f} s, {fs['simulations']} scan simulations).", ""]
+    if "fallback" in out:
+        md += table_lines(out["fallback"], "Fallback starting throttle")
+    if ref["hits"]:
+        md += [f"Supplementary check (not the brief's method): a fine scan of constant throttles "
+               f"(step {ref['step']}) found {ref['hits']} that finish within 0.1 s of the target; "
+               f"the cheapest is {ref['best_throttle']:.4f} at {ref['energy_J'] / 1000:.2f} kJ. "
+               f"The 'Saving vs scan (%)' column compares against that.", ""]
+    else:
+        md += [f"Supplementary check (not the brief's method): a fine scan of constant throttles "
+               f"(step {ref['step']}) found none that finish within 0.1 s of the target.", ""]
 
-# --------------------------------------------------------------------------- sweep
-def sweep(cfg: dict, mode: str, out: Path) -> dict:
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "traces").mkdir(exist_ok=True)
-    opt = cfg["optimiser"]
-    budgets = opt["budgets"][mode]
-    routes = opt["sweep_routes"] if mode == "full" else ["rolling"]
-    rows, runs, vectors, best_by_route = [], {}, {}, {}
-    for route in routes:
-        case = Case(cfg, route)
-        print(f"[{route}] constant-throttle baseline ...", flush=True)
-        b = constant_baseline(case, opt)
-        if not b["feasible"]:
-            raise RuntimeError(f"no in-window constant throttle on {route}")
-        base = case.run(b["result"].throttle, record=True)
-        base_d = base.trace_dict()
-        write_trace(out / "traces" / f"{route}_constant.csv", base_d)
-        vectors[f"{route}/constant"] = base.throttle.tolist()
-        rows.append(row_for(route, "constant", base, base.energy_J, {
-            "sim_calls": b["sim_calls"], "runtime_s": b["runtime_s"], "budget_limited": False,
-            "termination": b["inner_message"]}))
-        runs[f"{route}/constant"] = {k: v for k, v in b.items() if k != "result"}
-        best = None
-        for n_str, cap in budgets.items():
-            n = int(n_str)
-            t0 = time.perf_counter()
-            o = optimise_profile(case, n, opt, cap)
-            print(f"[{route}] N={n:2d} cap={cap}: {o['outer_message']} "
-                  f"({o['sim_calls']} sims, {time.perf_counter() - t0:.1f} s)", flush=True)
-            if not o["feasible"]:
-                rows.append({"route": route, "n_sections": n, "status": "no feasible run",
-                             "sim_calls": o["sim_calls"], "runtime_s": o["runtime_s"],
-                             "budget_limited": o["budget_limited"], "termination": o["outer_message"]})
-                continue
-            rep = case.run(o["result"].throttle, record=True)  # replay the saved vector
-            assert abs(rep.energy_J - o["result"].energy_J) < 1e-6
-            d = rep.trace_dict()
-            write_trace(out / "traces" / f"{route}_N{n:02d}.csv", d)
-            vectors[f"{route}/N{n}"] = rep.throttle.tolist()
-            rows.append(row_for(route, n, rep, base.energy_J, {
-                "sim_calls": o["sim_calls"], "runtime_s": o["runtime_s"],
-                "budget_limited": o["budget_limited"], "termination": o["outer_message"]}))
-            runs[f"{route}/N{n}"] = {k: v for k, v in o.items() if k != "result"}
-            if best is None or rep.energy_J < best[1].energy_J:
-                best = (n, rep, d)
-        best_by_route[route] = (case, base, base_d, best)
-        # figures
-        n, rep, d = best
-        marks = hill_marks(case)
-        plots.distance_plot(case, base_d, d, out / f"{route}_distance.png",
-                            f"{route} course: constant throttle vs best profile (N={n})", marks)
-        plots.time_plot(base_d, d, out / f"{route}_time.png",
-                        f"{route} course: speed and shaft energy vs time (N={n})", case.target)
+    if best is not None:
+        key, r = best
+        out["best"] = {"block": key, "N": r["N"]}
+        res = simulate(r["throttles"], cfg["route_length"], grades,
+                       terrain_lookup=opts["terrain_lookup"], max_time=10.0 * cfg["target"],
+                       record=True, **opts["sim_kwargs"])
+        title = (f"Run {name}: N={r['N']} ({key} g), E={r['energy_J'] / 1000:.1f} kJ, "
+                 f"t={res.time:.1f} s")
+        plots.plot_throttle(os.path.join(outdir, "best_throttle_vs_position.png"),
+                            r["throttles"], cfg["route_length"], grades, title)
+        plots.plot_speed(os.path.join(outdir, "best_speed_vs_time.png"), res.trace, title)
+        plots.plot_savings(os.path.join(outdir, "saving_vs_N.png"),
+                           out[key]["results"], f"Run {name}: saving against N ({key} g)")
+        md += [f"Best result: N = {r['N']} from the {key} block "
+               f"(plots: best_throttle_vs_position.png, best_speed_vs_time.png).", ""]
+    else:
+        out["best"] = None
+        md += ["No setting hit the target, so there is no best result to plot.", ""]
 
-    plots.savings_plot([r for r in rows if r["n_sections"] != "constant" and "saving_percent" in r],
-                       out / "savings.png")
-    cols = ["route", "n_sections", "status", "time_s", "energy_kJ", "finish_speed_kmh", "shifts",
-            "saving_percent", "sim_calls", "runtime_s", "budget_limited", "termination"]
-    write_table(out / "summary.csv", out / "summary.md", rows, cols)
-    prof = [r for r in rows if r["n_sections"] != "constant" and "saving_percent" in r]
-    mx = max(prof, key=lambda r: r["saving_percent"])
-    hills = {rt: {"constant": hill_behaviour(c, bd), f"profile_N{bb[0]}": hill_behaviour(c, bb[2])}
-             for rt, (c, _, bd, bb) in best_by_route.items()}
-    meta = {
-        "mode": mode, "budgets": budgets, "versions": versions(),
-        "solver_settings": {k: opt[k] for k in opt if k != "budgets"},
-        "maximum_saving": {"route": mx["route"], "n_sections": mx["n_sections"],
-                           "saving_percent": mx["saving_percent"],
-                           "comparison": "best feasible N-section profile vs lowest-energy in-window constant throttle, same vehicle/gear policy/accounting/finish"},
-        "hill_behaviour": hills, "runs": runs,
-    }
-    (out / "runs.json").write_text(json.dumps(meta, indent=2, default=float), encoding="utf-8")
-    (out / "throttle_vectors.json").write_text(json.dumps(vectors, indent=2), encoding="utf-8")
-    print(f"maximum saving {mx['saving_percent']:.1f}% on {mx['route']} with N={mx['n_sections']}")
-    return {"rows": rows, "meta": meta, "best": best_by_route, "vectors": vectors}
-
-
-def export_reference(cfg: dict, res: dict, dest: Path):
-    """Portable replay bundle for the second project."""
-    if dest.exists():
-        shutil.rmtree(dest)
-    (dest / "timeseries").mkdir(parents=True)
-    cases, expected = {}, {}
-    for route, (case, base, base_d, (n, rep, d)) in res["best"].items():
-        cases[route] = case.resolved()
-        write_trace(dest / "timeseries" / f"{route}_constant.csv", base_d)
-        write_trace(dest / "timeseries" / f"{route}_best_N{n:02d}.csv", d)
-        expected[f"{route}/constant"] = {"time_s": base.time_s, "energy_J": base.energy_J,
-                                         "finish_speed_m_s": base.finish_speed_m_s, "shifts": base.shifts}
-        expected[f"{route}/best_N{n}"] = {"time_s": rep.time_s, "energy_J": rep.energy_J,
-                                          "finish_speed_m_s": rep.finish_speed_m_s, "shifts": rep.shifts}
-    (dest / "resolved_cases.json").write_text(json.dumps(cases, indent=2), encoding="utf-8")
-    (dest / "throttle_vectors.json").write_text(json.dumps(res["vectors"], indent=2), encoding="utf-8")
-    (dest / "expected_results.json").write_text(json.dumps(expected, indent=2), encoding="utf-8")
-    (dest / "solver_settings.json").write_text(json.dumps(
-        {"optimiser": cfg["optimiser"], "runs": res["meta"]["runs"]}, indent=2, default=float), encoding="utf-8")
-    (dest / "software_versions.json").write_text(json.dumps(versions(), indent=2), encoding="utf-8")
-    shutil.copy(ROOT / "config" / "substitute.json", dest / "config_used.json")
-    shutil.copy(RESULTS / "full" / "summary.csv", dest / "summary.csv")
-    shutil.copy(RESULTS / "full" / "summary.md", dest / "summary.md")
-    (dest / "README.md").write_text(REF_README, encoding="utf-8")
-
-
-REF_README = """# Reference case (portable)
-
-Inputs are the labelled SUBSTITUTE (no original university files were available).
-
-* `config_used.json` - the full configuration file, replayable as-is.
-* `resolved_cases.json` - vehicle, route, dynamics and controller settings per route, plus
-  integration/finish/energy conventions and derived quantities.
-* `throttle_vectors.json` - the exact throttle vector for every saved run (key `route/N<n>`
-  or `route/constant`); sections are equal lengths of the route, looked up by distance.
-* `expected_results.json` - time, shaft energy, finish speed and shifts each replay must reproduce.
-* `timeseries/*.csv` - 0.1 s traces (constant baseline and best profile per route), including
-  the per-step gear forecasts (rpm, wheel force, signed dv, energy for down/hold/up).
-* `summary.csv|md`, `solver_settings.json`, `software_versions.json`.
-
-Replay: `python run.py replay results/reference-case`
-"""
-
-
-def replay(dest: Path) -> bool:
-    cfg = json.loads((dest / "config_used.json").read_text(encoding="utf-8"))
-    vec = json.loads((dest / "throttle_vectors.json").read_text(encoding="utf-8"))
-    exp = json.loads((dest / "expected_results.json").read_text(encoding="utf-8"))
-    ok = True
-    for key, e in exp.items():
-        route, which = key.split("/")
-        vkey = f"{route}/constant" if which == "constant" else f"{route}/N{which.split('_N')[1]}"
-        r = Case(cfg, route).run(vec[vkey])
-        good = abs(r.energy_J - e["energy_J"]) < 1e-3 and abs(r.time_s - e["time_s"]) < 1e-9
-        ok &= good
-        print(f"{key:24s} time {r.time_s:9.4f} s  energy {r.energy_J / 1e3:9.3f} kJ  "
-              f"{'OK' if good else 'MISMATCH'}")
-    return ok
-
-
-# --------------------------------------------------------------------------- perf
-def performance(cfg: dict, out: Path) -> dict:
-    out.mkdir(parents=True, exist_ok=True)
-    pt = cfg["performance_test"]
-    ref = pt["reference"]
-    acc = {name: perf.acceleration(cfg, pol) for name, pol in pt["policies"].items()}
-    top = perf.steady_top_speed(Case(cfg, "flat"))
-    top_lit = perf.steady_top_speed(Case(cfg, "flat", {"vehicle.include_rotational_inertia": False}))
-    sim_top = perf.simulated_top_speed(cfg, pt["policies"]["documented"])
-    cal = perf.calibrate(cfg)
-    th = 0.70
-    hon = perf.hunting_demo(cfg, th, True)
-    hoff = perf.hunting_demo(cfg, th, False)
-    plots.accel_plot(acc, ref, out / "acceleration.png")
-    plots.hunting_plot(Case(cfg, "steep_hill"), hon["trace"], hoff["trace"], out / "gear_hunting.png", th)
-    b = top["best"]
-    summary = {
-        "reference": ref,
-        "acceleration": {n: {k: v for k, v in a.items() if k not in ("trace", "case")} for n, a in acc.items()},
-        "errors_vs_ford": {n: {"zero_to_100_kmh_error_s": a["zero_to_100_kmh_s"] - ref["zero_to_100_kmh_s"]}
-                           for n, a in acc.items()},
-        "top_speed": {"steady_best": b, "per_gear": top["per_gear"],
-                      "error_kmh": b["v_max_kmh"] - ref["top_speed_kmh"],
-                      "error_mph": b["v_max_mph"] - ref["top_speed_mph"],
-                      "simulated_400s_full_throttle": sim_top,
-                      "brief_literal_same": top_lit["best"]["v_max_kmh"]},
-        "calibration_check": cal,
-        "gear_hunting": {"throttle": th,
-                         "enabled": {k: v for k, v in hon.items() if k not in ("trace", "result")},
-                         "disabled": {k: v for k, v in hoff.items() if k not in ("trace", "result")}},
-    }
-    (out / "performance.json").write_text(json.dumps(summary, indent=2, default=float), encoding="utf-8")
-    for n, a in acc.items():
-        write_trace(out / f"acceleration_{n}.csv", a["trace"])
-    write_trace(out / "hunting_enabled.csv", hon["trace"])
-    write_trace(out / "hunting_disabled.csv", hoff["trace"])
-    for n, a in summary["acceleration"].items():
-        print(f"{n:14s} 0-60 mph {a['zero_to_60_mph_s']:.2f} s | 0-62 mph {a['zero_to_62_mph_s']:.2f} s | "
-              f"0-100 km/h {a['zero_to_100_kmh_s']:.2f} s (Ford 13.3, error {a['zero_to_100_kmh_s'] - 13.3:+.2f} s)")
-    print(f"top speed {b['v_max_kmh']:.1f} km/h = {b['v_max_mph']:.1f} mph in gear {b['gear']} at {b['engine_rpm']:.0f} rpm "
-          f"(Ford 168 km/h / 104 mph, error {summary['top_speed']['error_mph']:+.1f} mph)")
-    print(f"gear hunting at throttle {th}: shifts on climb enabled={hon['shifts_on_climb']} disabled={hoff['shifts_on_climb']}")
-    return summary
-
-
-def sensitivity(cfg_path, out: Path):
-    from fiesta.sensitivity import run_all
-    out.mkdir(parents=True, exist_ok=True)
-    rows = run_all(cfg_path=cfg_path)
-    for r in rows:
-        print(f"{r['variant']:50s} saving {r['saving_percent']:6.2f}%  ({r['runtime_s']:.0f} s)")
-    (out / "sensitivity.json").write_text(json.dumps(rows, indent=2, default=float), encoding="utf-8")
-    write_table(out / "sensitivity.csv", out / "sensitivity.md", rows,
-                ["variant", "route", "n_sections", "baseline_kJ", "profile_kJ", "saving_percent",
-                 "baseline_finish_kmh", "profile_finish_kmh", "budget_limited", "runtime_s"])
-    try:
-        from fiesta import visuals
-        visuals.sensitivity_plot(rows, out / "sensitivity.png")
-    except ImportError:
-        pass
+    out["total_runtime_s"] = round(time.perf_counter() - t0, 2)
+    with open(os.path.join(outdir, "results.json"), "w") as f:
+        json.dump(out, f, indent=2)
+    with open(os.path.join(outdir, "summary.md"), "w") as f:
+        f.write("\n".join(md))
+    with open(os.path.join(outdir, "summary.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["block", "g", "N", "hit_target", "energy_J", "journey_time_s",
+                    "saving_pct", "saving_vs_reference_pct", "simulations", "runtime_s"])
+        for key in ("default", "fallback"):
+            if key in out:
+                for r in out[key]["results"]:
+                    w.writerow([key, out[key]["g"], r["N"], r["hit_target"], r["energy_J"],
+                                r["journey_time_s"], r["saving_pct"],
+                                r.get("saving_vs_reference_pct"), r["simulations"],
+                                r["runtime_s"]])
+    with open(os.path.join(outdir, "log.txt"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    return name, md
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["quick", "full", "perf", "replay", "calibrate", "sensitivity", "visuals"])
-    ap.add_argument("path", nargs="?", default=None)
-    ap.add_argument("--config", default=None)
-    a = ap.parse_args(argv)
-    cfg = load_config(a.config)
-    if a.mode == "replay":
-        sys.exit(0 if replay(Path(a.path or RESULTS / "reference-case")) else 1)
-    if a.mode == "sensitivity":
-        sensitivity(a.config, RESULTS / "sensitivity")
-        return
-    if a.mode == "visuals":
-        from fiesta import visuals
-        visuals.make_all(cfg, RESULTS / "full", RESULTS / "visuals")
-        return
-    if a.mode == "calibrate":
-        print(json.dumps(perf.calibrate(cfg), indent=2))
-        print("copy frontal_area_m2 and shift_time_s into the config to apply")
-        return
-    if a.mode == "perf":
-        performance(cfg, RESULTS / "performance")
-        return
-    res = sweep(cfg, a.mode, RESULTS / a.mode)
-    if a.mode == "full":
-        performance(cfg, RESULTS / "performance")
-        export_reference(cfg, res, RESULTS / "reference-case")
-        print("reference case written; replay check:")
-        replay(RESULTS / "reference-case")
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p.add_argument("--runs", nargs="*", default=None, help=f"subset of {list(RUNS)}")
+    p.add_argument("--jobs", type=int, default=1)
+    p.add_argument("--g", type=float, default=0.5, help="starting throttle (default 0.5)")
+    p.add_argument("--terrain-lookup", choices=["position", "start-only"], default="position")
+    p.add_argument("--upshift-units", choices=["kw", "w"], default="kw",
+                   help="fix switch: 'w' compares the upshift power in W, not kW")
+    p.add_argument("--no-reverse", action="store_true",
+                   help="fix switch: never let a step move the car backwards")
+    p.add_argument("--out", default="results")
+    a = p.parse_args(argv)
+
+    names = a.runs or list(RUNS)
+    for n in names:
+        if n not in RUNS:
+            sys.exit(f"unknown run {n}; choose from {list(RUNS)}")
+    names = sorted(names, key=lambda n: ORDER.index(n))
+    sim_kwargs = {}
+    if a.upshift_units != "kw":
+        sim_kwargs["upshift_units"] = a.upshift_units
+    if a.no_reverse:
+        sim_kwargs["no_reverse"] = True
+    opts = {"g": a.g, "terrain_lookup": a.terrain_lookup, "out": a.out, "sim_kwargs": sim_kwargs}
+    os.makedirs(a.out, exist_ok=True)
+
+    jobs = [(n, opts) for n in names]
+    if a.jobs > 1:
+        with Pool(a.jobs) as pool:
+            done = dict(pool.map(do_run, jobs, chunksize=1))
+    else:
+        done = dict(do_run(j) for j in jobs)
+
+    order = [n for n in RUNS if n in done]
+    with open(os.path.join(a.out, "summary.md"), "w") as f:
+        f.write("# All runs\n\n")
+        for n in order:
+            f.write("\n".join(done[n]).replace(f"# Run {n}", f"## Run {n}") + "\n")
 
 
 if __name__ == "__main__":

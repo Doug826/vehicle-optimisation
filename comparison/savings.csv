@@ -1,46 +1,46 @@
 series,course,n_sections,saving_percent,simulations
-Original (130 s),flat,2,16.94,1010
-Original (130 s),flat,4,2.37,479
-Original (130 s),flat,8,2.47,1113
-Original (130 s),flat,16,1.02,2004
-Original (160 s),flat,2,20.61,921
-Original (160 s),flat,4,15.04,1410
-Original (160 s),flat,8,9.87,3298
+Original (130 s),flat,2,25.13,850
+Rebuild v1 (130 s),flat,2,25.26,767
+Original (130 s),flat,4,28.96,1751
+Rebuild v1 (130 s),flat,4,29.09,1617
+Original (130 s),flat,8,11.38,2150
+Rebuild v1 (130 s),flat,8,11.54,2004
+Original (130 s),flat,16,5.56,5107
+Rebuild v1 (130 s),flat,16,6.14,5639
+Original (160 s),flat,2,26.53,876
+Rebuild v1 (160 s),flat,2,26.61,814
+Original (160 s),flat,4,17.31,1434
+Rebuild v1 (160 s),flat,4,17.40,1335
+Original (160 s),flat,8,13.60,2893
+Rebuild v1 (160 s),flat,8,7.25,2092
 Original (160 s),flat,16,2.07,2813
+Rebuild v1 (160 s),flat,16,1.56,1669
 Original (200 s),flat,2,6.63,486
+Rebuild v1 (200 s),flat,2,6.70,440
 Original (200 s),flat,4,9.12,2200
+Rebuild v1 (200 s),flat,4,6.60,1208
 Original (200 s),flat,8,5.61,2134
+Rebuild v1 (200 s),flat,8,5.68,1992
 Original (200 s),flat,16,2.78,3907
-Rebuild v1,rolling,2,26.87,3297
-Rebuild v1,rolling,4,27.06,15092
-Rebuild v1,rolling,8,28.65,31976
-Rebuild v1,rolling,16,28.47,53675
-Rebuild v1,flat,2,24.23,4961
-Rebuild v1,flat,4,29.37,11765
-Rebuild v1,flat,8,19.80,16902
-Rebuild v1,flat,16,33.45,155514
-"Rebuild v2, original rules (A)",rolling,2,22.94,6668
-"Rebuild v2, original rules (A)",rolling,4,22.68,15486
-"Rebuild v2, original rules (A)",rolling,8,21.63,51051
-"Rebuild v2, original rules (A)",rolling,16,20.31,34700
-"Rebuild v2, upgraded (D)",rolling,2,22.94,347
-"Rebuild v2, upgraded (D)",rolling,4,22.94,1430
-"Rebuild v2, upgraded (D)",rolling,8,23.05,3629
-"Rebuild v2, upgraded (D)",rolling,16,23.88,6362
-"Rebuild v2, upgraded (D)",rolling,32,24.40,12905
-"Rebuild v2, original rules (A)",flat,2,29.81,5618
-"Rebuild v2, original rules (A)",flat,4,32.22,20127
-"Rebuild v2, original rules (A)",flat,8,31.48,34573
-"Rebuild v2, original rules (A)",flat,16,29.74,36147
-"Rebuild v2, upgraded (D)",flat,2,29.82,344
-"Rebuild v2, upgraded (D)",flat,4,31.86,1434
-"Rebuild v2, upgraded (D)",flat,8,32.34,3758
-"Rebuild v2, upgraded (D)",flat,16,33.13,6229
-"Rebuild v2, upgraded (D)",flat,32,33.16,9346
-Rebuild v1 (130 s),flat,2,-5.26,4628
-Rebuild v1 (130 s),flat,4,37.49,8484
-Rebuild v1 (130 s),flat,8,37.51,40511
-Rebuild v1 (130 s),flat,16,31.04,37456
+Rebuild v1 (200 s),flat,16,3.00,4051
+"Rebuild v2, original rules (A) (120 s)",rolling,2,22.94,6668
+"Rebuild v2, original rules (A) (120 s)",rolling,4,22.68,15486
+"Rebuild v2, original rules (A) (120 s)",rolling,8,21.63,51051
+"Rebuild v2, original rules (A) (120 s)",rolling,16,20.31,34700
+"Rebuild v2, upgraded (D) (120 s)",rolling,2,22.94,347
+"Rebuild v2, upgraded (D) (120 s)",rolling,4,22.94,1430
+"Rebuild v2, upgraded (D) (120 s)",rolling,8,23.05,3629
+"Rebuild v2, upgraded (D) (120 s)",rolling,16,23.88,6362
+"Rebuild v2, upgraded (D) (120 s)",rolling,32,24.40,12905
+"Rebuild v2, original rules (A) (120 s)",flat,2,29.81,5618
+"Rebuild v2, original rules (A) (120 s)",flat,4,32.22,20127
+"Rebuild v2, original rules (A) (120 s)",flat,8,31.48,34573
+"Rebuild v2, original rules (A) (120 s)",flat,16,29.74,36147
+"Rebuild v2, upgraded (D) (120 s)",flat,2,29.82,344
+"Rebuild v2, upgraded (D) (120 s)",flat,4,31.86,1434
+"Rebuild v2, upgraded (D) (120 s)",flat,8,32.34,3758
+"Rebuild v2, upgraded (D) (120 s)",flat,16,33.13,6229
+"Rebuild v2, upgraded (D) (120 s)",flat,32,33.16,9346
 "Rebuild v2, original rules (A) (130 s)",flat,2,35.24,6611
 "Rebuild v2, original rules (A) (130 s)",flat,4,29.74,36855
 "Rebuild v2, original rules (A) (130 s)",flat,8,30.72,48442
