@@ -3,10 +3,9 @@
 Run from the repository root:  python comparison/make_comparison.py
 Reads:  original/results/flat_*.json and original/results/brief-runs/*.json
         rebuild-v1/results/<run>/results.json
-        rebuild-v2/results/compare/full/ladders.csv
-        comparison/same-target-130s/rebuild_v2_flat_130.json
-Writes: comparison/original_vs_v1.md, comparison/savings.csv, comparison/savings.md,
-        comparison/original_vs_v1.png, comparison/same_target_130s.png
+        rebuild-v2/results/<run>.json
+Writes: comparison/original_vs_v1.md, comparison/original_vs_v1.png,
+        comparison/savings.md, comparison/savings.csv, comparison/energy_vs_sections.png
 """
 import csv
 import json
@@ -18,8 +17,7 @@ import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "comparison"
-NS = [2, 4, 8, 16, 32]
-GOLD, BLUE, GREEN_L, GREEN = "#c9a227", "#4a7fb5", "#6aa36f", "#2e7d32"
+GOLD, BLUE, GREEN = "#c9a227", "#4a7fb5", "#2e7d32"
 
 
 def load(path):
@@ -41,7 +39,13 @@ def kj(e, hit=True):
     return f"{e / 1e3:.1f}" if hit and e is not None and e < 1e9 else "miss"
 
 
-# ---- 1. original vs rebuild v1, run by run (same car, same method, same starting throttle)
+def style(ax, xs):
+    ax.set_xscale("log", base=2); ax.set_xticks(xs); ax.set_xticklabels(xs)
+    ax.set_xlabel("Throttle sections (N)"); ax.grid(alpha=0.3)
+    ax.spines[["top", "right"]].set_visible(False)
+
+
+# ---- 1. original vs rebuild v1, run by run (same method, same starting throttle)
 cases = [  # label, original file, v1 run, v1 block, Ns
     ("1 mile, 130 s, flat", "original/results/flat_130.json", "C_130", "fallback", [1, 2, 4, 8, 16]),
     ("1 mile, 160 s, flat", "original/results/flat_160.json", "C_160", "fallback", [1, 2, 4, 8, 16]),
@@ -58,66 +62,22 @@ same = total = 0
 for label, ofile, run, block, ns_ in cases:
     o, v = original_runs(ROOT / ofile), v1_block(run, block)
     for n in ns_:
-        oe = kj(o[n]["energy_J"])
-        ve = kj(v[n]["energy_J"], v[n]["hit_target"])
+        oe, ve = kj(o[n]["energy_J"]), kj(v[n]["energy_J"], v[n]["hit_target"])
         total += 1
         same += oe == ve
         lines.append(f"| {label} | {n} | {oe} | {ve} | {o[n]['sim_calls']:,} | {v[n]['simulations']:,} |")
 lines += ["", f"Same energy to 0.1 kJ (or both missing the target) in {same} of {total} cases."]
 (OUT / "original_vs_v1.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-
-# ---- 2. savings: original and v1 at 130/160/200 s, v2 at 120 s on its own car
-rows = []  # series, course, n, saving, sims
-for t in (130, 160, 200):
-    o = original_runs(ROOT / f"original/results/flat_{t}.json")
-    v = v1_block(f"C_{t}", "fallback")
-    for n in [2, 4, 8, 16]:
-        rows.append((f"Original ({t} s)", "flat", n, 100 * (1 - o[n]["energy_J"] / o[1]["energy_J"]), o[n]["sim_calls"]))
-        rows.append((f"Rebuild v1 ({t} s)", "flat", n, v[n]["saving_pct"], v[n]["simulations"]))
-with open(ROOT / "rebuild-v2/results/compare/full/ladders.csv", encoding="utf-8") as f:
-    for r in csv.DictReader(f):
-        if r["method"] in ("A", "D") and r["n_sections"] != "1" and r["seed"] == "2024":
-            name = "Rebuild v2, original rules (A) (120 s)" if r["method"] == "A" else "Rebuild v2, upgraded (D) (120 s)"
-            rows.append((name, r["route"], int(r["n_sections"]), float(r["saving_percent"]), int(r["cumulative_sims"])))
-
-d = load(OUT / "same-target-130s/rebuild_v2_flat_130.json")
-for m, name in (("A", "Rebuild v2, original rules (A) (130 s)"), ("D", "Rebuild v2, upgraded (D) (130 s)")):
-    rows += [(name, "flat", r["n_sections"], r["saving_percent"], r["cumulative_sims"])
-             for r in d["methods"][m]["records"] if r["n_sections"] > 1]
-
-with open(OUT / "savings.csv", "w", newline="", encoding="utf-8") as f:
-    w = csv.writer(f)
-    w.writerow(["series", "course", "n_sections", "saving_percent", "simulations"])
-    for r in rows:
-        w.writerow([r[0], r[1], r[2], f"{r[3]:.2f}", r[4]])
-
-md = []
-for course in ("flat", "rolling"):
-    md += [f"### {course.capitalize()} mile", "",
-           "| Version | " + " | ".join(f"N = {n}" for n in NS) + " | Best |",
-           "| --- | " + " | ".join("---" for _ in NS) + " | --- |"]
-    for s in dict.fromkeys(r[0] for r in rows):
-        got = {r[2]: r for r in rows if r[0] == s and r[1] == course}
-        if got:
-            best = max(got.values(), key=lambda r: r[3])
-            md.append(f"| {s} | " + " | ".join(f"{got[n][3]:.1f}%" if n in got else "-" for n in NS)
-                      + f" | {best[3]:.1f}% (N = {best[2]}) |")
-    md.append("")
-(OUT / "savings.md").write_text("\n".join(md), encoding="utf-8")
-
-
-# ---- figure 1: original vs v1 at the three targets
 fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), sharey=True)
 for ax, t in zip(axes, (130, 160, 200)):
-    for s, c, ls, mk in ((f"Original ({t} s)", GOLD, "-", "o"), (f"Rebuild v1 ({t} s)", BLUE, "--", "s")):
-        pts = sorted((r[2], r[3]) for r in rows if r[0] == s)
-        ax.plot([p[0] for p in pts], [p[1] for p in pts], ls, color=c, marker=mk, ms=5,
-                label=s.split(" (")[0], alpha=0.9)
-    ax.set_xscale("log", base=2); ax.set_xticks([2, 4, 8, 16]); ax.set_xticklabels([2, 4, 8, 16])
+    o = original_runs(ROOT / f"original/results/flat_{t}.json")
+    v = v1_block(f"C_{t}", "fallback")
+    xs = [2, 4, 8, 16]
+    ax.plot(xs, [100 * (1 - o[n]["energy_J"] / o[1]["energy_J"]) for n in xs], "-", color=GOLD, marker="o", ms=5, label="Original")
+    ax.plot(xs, [v[n]["saving_pct"] for n in xs], "--", color=BLUE, marker="s", ms=5, label="Rebuild v1")
     ax.set_title(f"Flat mile in {t} s", fontsize=10)
-    ax.set_xlabel("Throttle sections (N)"); ax.grid(alpha=0.3)
-    ax.spines[["top", "right"]].set_visible(False)
+    style(ax, xs)
 axes[0].set_ylabel("Energy saving vs constant throttle (%)")
 axes[0].set_ylim(0, 35)
 axes[2].legend(fontsize=9, frameon=False, loc="upper right")
@@ -125,22 +85,67 @@ fig.tight_layout()
 fig.savefig(OUT / "original_vs_v1.png", dpi=150)
 plt.close(fig)
 
-# ---- figure 2: all three on the same target, 130 s (v2 is a different car)
-fig, ax = plt.subplots(figsize=(6.5, 4.2))
-for s, label, c, ls in (("Original (130 s)", "Original", GOLD, "-"), ("Rebuild v1 (130 s)", "Rebuild v1", BLUE, "--"),
-                        ("Rebuild v2, original rules (A) (130 s)", "Rebuild v2, original rules (A)", GREEN_L, "--"),
-                        ("Rebuild v2, upgraded (D) (130 s)", "Rebuild v2, upgraded (D)", GREEN, "-")):
-    pts = sorted((r[2], r[3]) for r in rows if r[0] == s)
-    ax.plot([p[0] for p in pts], [p[1] for p in pts], ls, color=c, marker="o", ms=4, label=label)
-ax.axhline(0, color="black", lw=0.6)
-ax.set_xscale("log", base=2); ax.set_xticks(NS); ax.set_xticklabels(NS)
-ax.set_xlabel("Throttle sections (N)"); ax.set_ylabel("Energy saving vs constant throttle (%)")
-ax.set_title("Flat mile in 130 s (v2 uses a different car)", fontsize=11)
-ax.grid(alpha=0.3); ax.spines[["top", "right"]].set_visible(False)
-ax.legend(fontsize=8, frameon=False, loc="center right", bbox_to_anchor=(1.0, 0.33))
+
+# ---- 2. all three on the same runs, scored by energy against one common baseline
+RUNS = [  # label, v2 run, original file, v1 run
+    ("2 km, 200 s, flat", "B", "original/results/brief-runs/B_2000m_200s_flat_gscan.json", "B"),
+    ("1 mile, 130 s, flat", "C130", "original/results/flat_130.json", "C_130"),
+    ("1 mile, 160 s, flat", "C160", "original/results/flat_160.json", "C_160"),
+    ("1 mile, 200 s, flat", "C200", "original/results/flat_200.json", "C_200"),
+]
+ALL_N = [1, 2, 4, 8, 16, 32]
+rows = []  # run, version, n, energy_J, simulations
+base = {}
+for label, v2run, ofile, v1run in RUNS:
+    v2 = load(ROOT / f"rebuild-v2/results/{v2run}.json")
+    base[label] = v2["baseline"]["energy_J"]  # cheapest constant throttle found by v2's fine scan
+    for n, r in original_runs(ROOT / ofile).items():
+        if r["energy_J"] < 1e9:
+            rows.append((label, "Original", n, r["energy_J"], r["sim_calls"]))
+    for n, r in v1_block(v1run, "fallback").items():
+        if r["hit_target"]:
+            rows.append((label, "Rebuild v1", n, r["energy_J"], r["simulations"]))
+    for r in v2["results"]:
+        if r["met_target"]:
+            rows.append((label, "Rebuild v2", r["N"], r["energy_J"], r["simulations"]))
+
+with open(OUT / "savings.csv", "w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["run", "version", "n_sections", "energy_kJ", "saving_vs_common_baseline_percent", "simulations"])
+    for r in rows:
+        w.writerow([r[0], r[1], r[2], f"{r[3] / 1e3:.3f}", f"{100 * (1 - r[3] / base[r[0]]):.2f}", r[4]])
+
+
+def cell(r, label):
+    return f"{r[3] / 1e3:.1f} ({100 * (1 - r[3] / base[label]):.1f}%)"
+
+
+md = ["Energy in kJ, with the saving against the cheapest constant throttle found in brackets. Lower energy is better.", ""]
+for label, *_ in RUNS:
+    md += [f"### {label} (cheapest constant throttle: {base[label] / 1e3:.1f} kJ)", "",
+           "| Version | " + " | ".join(f"N = {n}" for n in ALL_N) + " | Best |",
+           "| --- | " + " | ".join("---" for _ in ALL_N) + " | --- |"]
+    for ver in ("Original", "Rebuild v1", "Rebuild v2"):
+        got = {r[2]: r for r in rows if r[0] == label and r[1] == ver}
+        best = min(got.values(), key=lambda r: r[3])
+        md.append(f"| {ver} | " + " | ".join(cell(got[n], label) if n in got else "-" for n in ALL_N)
+                  + f" | {cell(best, label)} |")
+    md.append("")
+(OUT / "savings.md").write_text("\n".join(md), encoding="utf-8")
+
+fig, axes = plt.subplots(1, 4, figsize=(15, 3.9))
+for ax, (label, *_) in zip(axes, RUNS):
+    for ver, c, ls, mk in (("Original", GOLD, "-", "o"), ("Rebuild v1", BLUE, "--", "s"), ("Rebuild v2", GREEN, "-", "D")):
+        pts = sorted((r[2], r[3] / 1e3) for r in rows if r[0] == label and r[1] == ver)
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], ls, color=c, marker=mk, ms=4, label=ver)
+    ax.axhline(base[label] / 1e3, color="grey", lw=0.8, ls=":")
+    ax.set_title(label, fontsize=10)
+    style(ax, ALL_N)
+axes[0].set_ylabel("Energy (kJ), lower is better")
+axes[-1].legend(fontsize=8, frameon=False, loc="center right")
+fig.text(0.995, 0.01, "dotted line: cheapest constant throttle", ha="right", fontsize=7, color="grey")
 fig.tight_layout()
-fig.savefig(OUT / "same_target_130s.png", dpi=150)
+fig.savefig(OUT / "energy_vs_sections.png", dpi=150)
 plt.close(fig)
 
-print((OUT / "original_vs_v1.md").read_text(encoding="utf-8"))
 print((OUT / "savings.md").read_text(encoding="utf-8"))

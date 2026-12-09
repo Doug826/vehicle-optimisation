@@ -1,0 +1,222 @@
+{
+ "run": "B",
+ "settings": {
+  "route_length_m": 2000.0,
+  "target_s": 200.0,
+  "course": "flat",
+  "N": [
+   1,
+   2,
+   4,
+   8,
+   16,
+   32
+  ],
+  "window_s": 0.1,
+  "allowed_step_counts": [
+   2000,
+   2001
+  ],
+  "seed": 0,
+  "optimiser": {
+   "SCAN_POINTS": 20000,
+   "ZOOM_LEVELS": 3,
+   "ZOOM_KEEP": 20,
+   "ZOOM_POINTS": 200,
+   "PENALTY_PER_SECOND": 20.0,
+   "POP": 24,
+   "SIGMAS": [
+    0.01,
+    0.03,
+    0.08,
+    0.2
+   ],
+   "GLOBAL_SIGMAS": [
+    0.25,
+    0.25
+   ],
+   "STALE_GENS": 40,
+   "ROUNDS_BASE": 150,
+   "ROUNDS_PER_DIM": 25,
+   "TAU_SCALE": 1.0,
+   "TAU_AIM_GAP": 0.02,
+   "MU_MIN": 0.2,
+   "MU_MAX": 20.0,
+   "PROJECT_EVERY": 25,
+   "PROJ_WIDTH": 0.03,
+   "PROJ_POINTS": 48,
+   "PROJ_LEVELS": 3,
+   "LO": 0.100001,
+   "HI": 0.999999,
+   "STEP_MARGIN": 200
+  }
+ },
+ "baseline": {
+  "throttle": 0.7233893846226204,
+  "energy_J": 557391.1730102432,
+  "time_s": 200.09999999999292,
+  "method": "Best of 20000 evenly spaced constant throttles in (0.1, 1), then 3 rounds of zooming in on the 20 best candidates (ranked by energy plus a penalty for missing the window) with 200 points each. Every candidate is simulated exactly."
+ },
+ "results": [
+  {
+   "N": 1,
+   "energy_J": 557391.1730102432,
+   "time_s": 200.09999999999292,
+   "steps": 2001,
+   "throttles": [
+    0.7233893846226204
+   ],
+   "simulations": 32001,
+   "wall_s": 2.541468381881714,
+   "met_target": true,
+   "within_limits": true,
+   "no_rollback": true,
+   "verified": true,
+   "reference_energy_J": 557391.1730102432,
+   "saving": 0.0
+  },
+  {
+   "N": 2,
+   "energy_J": 412775.24449973024,
+   "time_s": 200.09999999999292,
+   "steps": 2001,
+   "throttles": [
+    0.9246344765511407,
+    0.100110267669204
+   ],
+   "simulations": 38018,
+   "wall_s": 15.277921199798584,
+   "met_target": true,
+   "within_limits": true,
+   "no_rollback": true,
+   "verified": true,
+   "reference_energy_J": 412775.24449973024,
+   "saving": 0.2594514149363025
+  },
+  {
+   "N": 4,
+   "energy_J": 402694.21440597874,
+   "time_s": 200.09999999999292,
+   "steps": 2001,
+   "throttles": [
+    0.999999,
+    0.5408696474669425,
+    0.5509204516486512,
+    0.10000102146517914
+   ],
+   "simulations": 45794,
+   "wall_s": 17.83550715446472,
+   "met_target": true,
+   "within_limits": true,
+   "no_rollback": true,
+   "verified": true,
+   "reference_energy_J": 402694.21440597874,
+   "saving": 0.2775375106297595
+  },
+  {
+   "N": 8,
+   "energy_J": 402694.21440597874,
+   "time_s": 200.09999999999292,
+   "steps": 2001,
+   "throttles": [
+    0.999999,
+    0.999999,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.10000102146517914,
+    0.10000102146517914
+   ],
+   "simulations": 63362,
+   "wall_s": 23.289386987686157,
+   "met_target": true,
+   "within_limits": true,
+   "no_rollback": true,
+   "verified": true,
+   "reference_energy_J": 402694.21440597874,
+   "saving": 0.2775375106297595
+  },
+  {
+   "N": 16,
+   "energy_J": 402694.21440597874,
+   "time_s": 200.09999999999292,
+   "steps": 2001,
+   "throttles": [
+    0.999999,
+    0.999999,
+    0.999999,
+    0.999999,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914
+   ],
+   "simulations": 100226,
+   "wall_s": 38.339075565338135,
+   "met_target": true,
+   "within_limits": true,
+   "no_rollback": true,
+   "verified": true,
+   "reference_energy_J": 402694.21440597874,
+   "saving": 0.2775375106297595
+  },
+  {
+   "N": 32,
+   "energy_J": 402694.21440597874,
+   "time_s": 200.09999999999292,
+   "steps": 2001,
+   "throttles": [
+    0.999999,
+    0.999999,
+    0.999999,
+    0.999999,
+    0.999999,
+    0.999999,
+    0.999999,
+    0.999999,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5408696474669425,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.5509204516486512,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914,
+    0.10000102146517914
+   ],
+   "simulations": 170786,
+   "wall_s": 62.4392204284668,
+   "met_target": true,
+   "within_limits": true,
+   "no_rollback": true,
+   "verified": true,
+   "reference_energy_J": 402694.21440597874,
+   "saving": 0.2775375106297595
+  }
+ ],
+ "wall_s": 159.9481978416443
+}

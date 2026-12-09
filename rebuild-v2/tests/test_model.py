@@ -1,253 +1,199 @@
+"""Tests of the reference model (brief sections 2-4)."""
 import math
 
 import numpy as np
 import pytest
 
-from fiesta import model as M
-from fiesta.config import Case, SimResult, load_config, time_ok
-from fiesta.optimise import constant_baseline, optimise_profile
-from fiesta import performance as perf
-
-CFG = load_config()
+from vehopt import car
+from vehopt.batch import simulate_batch
+from vehopt.model import simulate
+from vehopt.terrain import Terrain, grades
 
 
-@pytest.fixture(scope="module")
-def rolling():
-    return Case(CFG, "rolling")
+# ---- car data and curves --------------------------------------------------
+
+def test_wheel_size():
+    assert car.TYRE_DIAMETER == pytest.approx(0.6208, abs=1e-12)
+    assert car.TYRE_RADIUS == pytest.approx(0.3104, abs=1e-12)
+    assert car.TYRE_CIRCUMFERENCE == pytest.approx(math.pi * 0.6208, abs=1e-12)
 
 
-# ---------------------------------------------------------------- energy accounting
-def test_known_energy_integral():
-    # 100 N m at 200 rad/s for 2 s = 40 kJ
-    assert M.shaft_energy(100.0, 200.0, 2.0) == pytest.approx(40_000.0, rel=1e-15)
-    # same integral expressed in rpm, as the simulator does it: P = T * rpm * 2pi/60
-    rpm = 200.0 / M.TWO_PI_60
-    assert 100.0 * rpm * M.TWO_PI_60 * 2.0 == pytest.approx(40_000.0, rel=1e-12)
+def test_curves_have_56_points():
+    assert len(car.RPM_GRID) == 56
+    assert car.RPM_GRID[0] == 1000 and car.RPM_GRID[-1] == 6500
 
 
-def test_trip_meter_excludes_forecasts(rolling):
-    """Trip energy equals the sum of applied shaft power x step length only."""
-    r = rolling.run([0.45], record=True)
-    d = r.trace_dict()
-    dt = np.diff(d["t_s"])
-    E = np.sum(d["shaft_power_W"][:-1] * dt)
-    assert E == pytest.approx(r.energy_J, rel=1e-12)
-    assert np.allclose(np.diff(d["energy_J"]), d["shaft_power_W"][:-1] * dt, rtol=1e-9, atol=1e-9)
+@pytest.mark.parametrize("rpm, expected", [
+    (1000, 119.0), (1050, 127.1), (1100, 135.2), (1450, 170.0),
+    (0, 119.0), (500, 119.0),            # below the table: end value held
+    (6500, 121.6), (9000, 121.6),         # above the table: end value held
+    (6450, (128.5 + 121.6) / 2),
+])
+def test_torque_interpolation(rpm, expected):
+    assert car.torque(rpm) == pytest.approx(expected, rel=1e-12)
 
 
-def test_work_energy_theorem_flat_no_inertia():
-    """With rotational inertia off, sum (F_trac - R) dx must equal 1/2 m v_f^2 exactly
-    under the constant-acceleration step (checks the integrator and finish fraction)."""
-    c = Case(CFG, "rolling", {"vehicle.include_rotational_inertia": False})
-    r = c.run([0.5, 0.2, 0.8, 0.0], record=True)
-    d = r.trace_dict()
-    dx = np.diff(d["x_m"])
-    v = d["v_m_s"][:-1]
-    sin_t = np.sin(np.arctan(d["grade_percent"][:-1] / 100))
-    cos_t = np.cos(np.arctan(d["grade_percent"][:-1] / 100))
-    m, g = c.P[M.V_MASS], c.P[M.V_G]
-    crr = c.P[M.V_CRR] * (1 + c.P[M.V_CRR_V] * v * 3.6)
-    R = m * g * sin_t + crr * m * g * cos_t + 0.5 * c.P[M.V_RHO] * c.P[M.V_CD] * c.P[M.V_A] * v ** 2
-    net = d["wheel_force_N"][:-1] - R
-    held = (v <= 0) & (net < 0)
-    work = np.sum(np.where(held, 0.0, net) * dx)
-    assert work == pytest.approx(0.5 * m * r.finish_speed_m_s ** 2, rel=1e-9)
+@pytest.mark.parametrize("rpm, expected", [
+    (1000, 12.5), (1150, (15.6 + 18.7) / 2), (5700, 92.0), (6500, 82.8), (7000, 82.8), (0, 12.5),
+])
+def test_power_interpolation(rpm, expected):
+    assert car.power_kw(rpm) == pytest.approx(expected, rel=1e-12)
 
 
-def test_shaft_energy_covers_wheel_work(rolling):
-    """Shaft work >= wheel work / efficiency (equal when clutch locked, more when slipping)."""
-    r = rolling.run([0.45], record=True)
-    d = r.trace_dict()
-    dt = np.diff(d["t_s"])
-    wheel = np.sum(d["wheel_force_N"][:-1] * d["v_m_s"][:-1] * dt)
-    assert r.energy_J * rolling.P[M.V_ETA] >= wheel * (1 - 1e-9)
-    locked = d["clutch_slip"][:-1] == 0
-    lhs = np.sum((d["shaft_power_W"][:-1] * dt)[locked]) * rolling.P[M.V_ETA]
-    rhs = np.sum((d["wheel_force_N"][:-1] * d["v_m_s"][:-1] * dt)[locked])
-    assert lhs == pytest.approx(rhs, rel=1e-9)
+def _eff(r):
+    return max(-2.2e-8 * r * r + 2.3e-4 * r + 0.18, 0.0)
 
 
-# ---------------------------------------------------------------- start, finish, timing
-def test_standing_start(rolling):
-    r = rolling.run([0.4], record=True)
-    d = r.trace_dict()
-    assert d["v_m_s"][0] == 0.0 and d["x_m"][0] == 0.0 and d["gear"][0] == 1
-    assert d["clutch_slip"][0] == 1 and d["engine_rpm"][0] == pytest.approx(850.0)
-    assert np.all(d["v_m_s"] >= 0) and np.all(np.diff(d["x_m"]) >= 0)
-    assert d["v_m_s"][1] > 0
+@pytest.mark.parametrize("rpm, rounded", [
+    (0, 0), (49, 0), (51, 100), (1049.9, 1000), (1050.1, 1100), (2549, 2500), (5227, 5200),
+])
+def test_efficiency_uses_rpm_rounded_to_100(rpm, rounded):
+    assert car.efficiency(rpm) == pytest.approx(_eff(rounded), rel=1e-12)
 
 
-def test_partial_final_step_charged(rolling):
-    r = rolling.run([0.4], record=True)
-    d = r.trace_dict()
-    dt = rolling.C[M.C_DT]
-    tau = d["t_s"][-1] - d["t_s"][-2]
-    assert 0 < tau <= dt + 1e-12
-    assert d["x_m"][-1] == rolling.length
-    assert r.energy_J - d["energy_J"][-2] == pytest.approx(d["shaft_power_W"][-2] * tau, rel=1e-12)
-    # the fraction is exact: position at tau from the last full step reaches the line
-    x0, v0, a = d["x_m"][-2], d["v_m_s"][-2], d["accel_m_s2"][-2]
-    assert x0 + v0 * tau + 0.5 * a * tau ** 2 == pytest.approx(rolling.length, abs=1e-9)
-    assert abs(round(d["t_s"][-2] / dt) * dt - d["t_s"][-2]) < 1e-6
+def test_efficiency_values_and_floor():
+    assert car.efficiency(0) == pytest.approx(0.18)
+    assert car.efficiency(1000) == pytest.approx(0.388)
+    # far beyond the useful range the quadratic goes negative and is held at 0
+    assert car.efficiency(12000) == 0.0
 
 
-@pytest.mark.parametrize("t,ok", [(120.1, True), (119.9, True), (120.0, True),
-                                  (120.1 + 1e-6, False), (119.9 - 1e-6, False)])
-def test_timing_window_edges(t, ok):
-    assert time_ok(t, 120.0, 0.1) is ok
+# ---- terrain --------------------------------------------------------------
+
+def test_courses():
+    assert np.all(grades("flat", 2000) == 0)
+    assert np.all(grades("downhill", 2000) == -0.03)
+    assert np.all(grades("uphill", 1609.344) == 0.03)
+    assert len(grades("uphill", 1609.344)) == 161
+    g = grades("mixed", 10_000)
+    assert len(g) == 1000
+    assert g[249] == 0 and g[250] == 0.083 and g[499] == 0.083
+    assert g[500] == -0.083 and g[749] == -0.083 and g[750] == 0
 
 
-def test_window_independent_of_step(rolling):
-    c = Case(CFG, "rolling", {"simulation.time_tolerance_s": 0.5})
-    fake = SimResult(M.FINISHED, 120.45, c.length, 10.0, 1.0, 0, 0, np.ones(1))
-    assert c.feasible(fake) and not rolling.feasible(fake)
-    assert not rolling.feasible(SimResult(M.TIMEOUT, 120.0, 100.0, 0, 1.0, 0, 0, np.ones(1)))
+def test_terrain_forces():
+    t = Terrain("uphill", 1000)
+    th = math.atan(0.03)
+    assert t.slope[0] == pytest.approx(1144 * 9.81 * math.sin(th), rel=1e-12)
+    assert t.rolling[0] == pytest.approx(0.013 * 1144 * 9.81 * math.cos(th), rel=1e-12)
+    assert t.cell(25.0) == 2 and t.cell(-3.0) == 0 and t.cell(1e9) == t.n_cells - 1
 
 
-def test_all_zero_profile_cannot_finish(rolling):
-    r = rolling.run(np.zeros(8))
-    assert r.status_name == "stalled" and r.distance_m == 0.0
+# ---- single steps by hand -------------------------------------------------
+
+def test_first_step_by_hand():
+    u = 0.5
+    r = simulate([u], 1000, "flat", max_steps=1, trace=True)
+    force = 119.0 * 0.18 * u * 3.417 * 3.941 / 0.3104          # rpm 0: torque 119, eff 0.18
+    resistance = 0.013 * 1144 * 9.81                           # no drag at rest
+    a = (force - resistance) / 1144
+    v = a * 0.1
+    dx = v * 0.1 + 0.5 * a * 0.1 ** 2
+    assert r.trace["v"][1] == pytest.approx(v, rel=1e-12)
+    assert r.trace["x"][1] == pytest.approx(dx, rel=1e-12)
+    assert r.energy == pytest.approx(force * dx, rel=1e-12)
+    assert r.time == pytest.approx(0.1)
+    assert r.steps == 1
 
 
-# ---------------------------------------------------------------- replay invariance
-def test_constant_throttle_same_drive_any_section_count(rolling):
-    ref = rolling.run([0.43], record=True)
-    for n in (2, 4, 8, 16):
-        r = rolling.run(np.full(n, 0.43), record=True)
-        assert r.time_s == ref.time_s and r.energy_J == ref.energy_J and r.shifts == ref.shifts
-        assert np.array_equal(r.trace, ref.trace, equal_nan=True)
+def test_upshift_compares_kw_with_joules():
+    """The first upshift happens as soon as the next gear still accelerates,
+    because power in kW x dt is tiny next to the step energy in J. With the
+    units made consistent (W) the same step would not shift."""
+    tr = simulate([1.0], 500, "flat", trace=True).trace
+    k = int(np.argmax(tr["gear"] > 1))          # first entry in 2nd gear
+    v_before, x_before, x_after = tr["v"][k - 1], tr["x"][k - 1], tr["x"][k]
+    wheel = v_before * 60 / car.TYRE_CIRCUMFERENCE
+    rpm = wheel * 3.417 * 3.941
+    force = car.torque(rpm) * car.efficiency(rpm) * 1.0 * 3.417 * 3.941 / car.TYRE_RADIUS
+    de = force * (x_after - x_before)
+    n_rpm = wheel * 1.958 * 3.941
+    assert car.power_kw(n_rpm) * 0.1 < de            # the reference rule: shifts
+    assert car.power_kw(n_rpm) * 1000 * 0.1 > de     # watts: would not shift
+    assert k < 30                                    # and it happens early
 
 
-def test_one_section_optimum_matches_baseline(rolling):
-    opt = CFG["optimiser"]
-    b = constant_baseline(rolling, opt)
-    o = optimise_profile(rolling, 1, opt, 6)
-    assert b["feasible"] and o["feasible"]
-    assert o["result"].energy_J == pytest.approx(b["result"].energy_J, rel=0.01)
+def test_gears_change_by_one_and_stay_in_range():
+    for course, u in [("flat", 0.7), ("mixed", 0.45), ("uphill", 0.95), ("downhill", 0.2)]:
+        g = simulate([u], 3000 if course != "mixed" else 10_000, course, trace=True).trace["gear"]
+        assert g.min() >= 1 and g.max() <= 6
+        assert np.all(np.abs(np.diff(g)) <= 1)
 
 
-# ---------------------------------------------------------------- gear logic
-def test_rpm_limits_respected(rolling):
-    for th in (0.3, 0.6, 1.0):
-        d = rolling.run([th], record=True).trace_dict()
-        assert np.nanmax(d["engine_rpm"]) <= rolling.P[M.V_RPMLIM] + 1e-6
-        assert np.all(np.isin(d["gear"], [1, 2, 3, 4, 5]))
+# ---- whole journeys -------------------------------------------------------
+
+def test_time_is_accumulated_by_adding_dt():
+    r = simulate([0.7234], 2000, "flat")
+    t = 0.0
+    for _ in range(r.steps):
+        t += 0.1
+    assert r.time == t                  # bit-for-bit ...
+    assert r.steps == 2001
+    assert r.time != 2001 * 0.1         # ... which is not the same as steps x dt
+    assert r.time < 200.1               # and is why 2001 steps meets a 200 s target
 
 
-def test_forecast_columns_recorded(rolling):
-    d = rolling.run([0.45], record=True).trace_dict()
-    assert np.isfinite(d["fc_hold_rpm"][:-1]).all()
-    assert np.isfinite(d["fc_hold_dv_m_s"][:-1]).all()
+def test_energy_balance_on_flat():
+    """Drive work = kinetic energy at the end + work against drag and rolling,
+    to within the error of the reference's position update."""
+    r = simulate([0.6], 1500, "flat", trace=True)
+    x, v = r.trace["x"], r.trace["v"]
+    dx = np.diff(x)
+    drag = car.DRAG_K * v[:-1] ** 2
+    roll = 0.013 * 1144 * 9.81
+    losses = np.sum((drag + roll) * dx)
+    ke = 0.5 * 1144 * v[-1] ** 2
+    assert r.energy == pytest.approx(losses + ke, rel=0.01)
 
 
-def test_upshift_margin_prevents_hunting():
-    on = perf.hunting_demo(CFG, 0.7, True)
-    off = perf.hunting_demo(CFG, 0.7, False)
-    assert on["shifts_on_climb"] <= 3
-    assert off["shifts_on_climb"] > 20 * max(on["shifts_on_climb"], 1)
+def test_uphill_energy_covers_climb_and_rolling():
+    """Up a 3% hill the drive work must at least pay for the height gained
+    and the rolling resistance (drag and final kinetic energy come on top)."""
+    L = 1609.344
+    r = simulate([0.95], L, "uphill")
+    assert r.finished
+    th = math.atan(0.03)
+    floor = 1144 * 9.81 * (math.sin(th) + 0.013 * math.cos(th)) * L
+    assert r.energy > 0.99 * floor
+    assert r.energy < 1.3 * floor       # and the car is slow, so not much more
 
 
-# ---------------------------------------------------------------- physical plausibility
-REF = CFG["performance_test"]["reference"]
+def test_stalled_car_is_capped_and_creeps_back():
+    """At low throttle the car cannot pull away up a 3% hill. Its speed is held
+    at 0 but the 1/2 a dt^2 term moves it backwards: the quirk is kept, and
+    the step cap stops the loop."""
+    r = simulate([0.3], 1609.344, "uphill", max_steps=500)
+    assert not r.finished and r.steps == 500
+    assert r.min_position < 0 and r.energy < 0
 
 
-def test_top_speed_physically_consistent():
-    top = perf.steady_top_speed(Case(CFG, "flat"))
-    b = top["best"]
-    # calibrated: within 0.5 mph of Ford's 104 mph and of 168 km/h
-    assert abs(b["v_max_mph"] - REF["top_speed_mph"]) <= 0.5
-    assert abs(b["v_max_kmh"] - REF["top_speed_kmh"]) / 1.609344 <= 0.5
-    # it is a power/drag balance, not an rpm limit, and aero dominates at that speed
-    assert b["limited_by"] == "power/drag balance"
-    assert b["wheel_power_kW"] == pytest.approx(b["resistive_power_kW"], rel=0.01)
-    assert b["aero_share"] > 0.8
-    # engine near (not above) its 60 kW rating
-    assert 50.0 < b["engine_power_kW"] <= 60.0 + 1e-6
-    # gear maxima increase monotonically and gears 1-3 are rpm-limited
-    vmax = [g["v_max_kmh"] for g in top["per_gear"]]
-    assert vmax[0] < vmax[1] < vmax[2] < max(vmax[3], vmax[4])
-    assert all(g["limited_by"] == "rpm limit" for g in top["per_gear"][:3])
+def test_repeating_throttles_reproduces_coarse_result_exactly():
+    rng = np.random.default_rng(3)
+    for course, L in [("flat", 1609.344), ("mixed", 10_000), ("flat", 2000)]:
+        u = rng.uniform(0.4, 0.95, 4)
+        a = simulate(u, L, course)
+        b = simulate(np.repeat(u, 4), L, course)
+        assert a.energy == b.energy and a.time == b.time
 
 
-def test_simulated_top_speed_matches_steady_state():
-    top = perf.steady_top_speed(Case(CFG, "flat"))["best"]["v_max_kmh"]
-    sim = perf.simulated_top_speed(CFG, CFG["performance_test"]["policies"]["documented"])
-    assert sim["v_end_kmh"] == pytest.approx(top, abs=0.5)
-    assert abs(sim["accel_end_m_s2"]) < 1e-3
+@pytest.mark.parametrize("course, L, n", [
+    ("flat", 1609.344, 1), ("flat", 2000, 8), ("mixed", 10_000, 4),
+    ("uphill", 1609.344, 3), ("downhill", 1000, 5),
+])
+def test_batch_matches_reference_bit_for_bit(course, L, n):
+    rng = np.random.default_rng(n)
+    U = rng.uniform(0.1001, 0.9999, (12, n))
+    b = simulate_batch(U, L, course, max_steps=15_000)
+    for i in range(len(U)):
+        r = simulate(U[i], L, course, max_steps=15_000)
+        assert r.energy == b["energy"][i]
+        assert r.time == b["time"][i]
+        assert r.steps == b["steps"][i]
+        assert r.finished == b["finished"][i]
+        assert r.min_position == b["min_position"][i]
+        assert r.tau == pytest.approx(b["tau"][i], rel=1e-12)
 
 
-def test_acceleration_physically_plausible():
-    pol = CFG["performance_test"]["policies"]["documented"]
-    a = perf.acceleration(CFG, pol)
-    t60, t62, t100 = a["zero_to_60_mph_s"], a["zero_to_62_mph_s"], a["zero_to_100_kmh_s"]
-    assert t60 < t62 <= t100 < t62 + 0.2       # 62 mph = 99.8 km/h
-    assert abs(t100 - REF["zero_to_100_kmh_s"]) <= 0.1      # calibrated to Ford's 13.3 s
-    assert 12.0 < t60 < 13.0                                  # 0-60 mph is reported, not fitted
-    # bound from power: KE gain at 100 km/h cannot exceed peak wheel power x time
-    m = CFG["vehicle"]["mass_kg"]
-    ke = 0.5 * m * (100 / 3.6) ** 2
-    assert ke / (60e3 * CFG["vehicle"]["driveline_efficiency"]) < t100
-    # shifts happen at the rpm limit: 6250 rpm in 1st and 2nd
-    r, fd = CFG["vehicle"]["wheel_radius_m"], CFG["vehicle"]["final_drive"]
-    for g, v_kmh in zip((0, 1), a["shift_speeds_kmh"][:2]):
-        v_lim = 6250 * M.TWO_PI_60 / (CFG["vehicle"]["gear_ratios"][g] * fd) * r * 3.6
-        assert v_kmh == pytest.approx(v_lim, abs=1.5)
-
-
-def test_rotational_inertia_slows_acceleration():
-    base = dict(CFG["performance_test"]["policies"]["documented"])
-    with_i = perf.acceleration(CFG, base)["zero_to_100_kmh_s"]
-    base["include_rotational_inertia"] = False
-    without = perf.acceleration(CFG, base)["zero_to_100_kmh_s"]
-    assert without < with_i
-
-
-def test_grade_conversion_uses_atan():
-    c = Case(CFG, "rolling")
-    assert c.sin_a[4] == pytest.approx(math.sin(math.atan(0.06)))
-
-
-def test_calibration_reproduces_config():
-    """Re-fitting from the config's own inputs returns the values stored in it."""
-    r = perf.calibrate(CFG)
-    assert r["frontal_area_m2"] == pytest.approx(CFG["vehicle"]["frontal_area_m2"], abs=5e-4)
-    assert r["shift_time_s"] == pytest.approx(
-        CFG["performance_test"]["policies"]["documented"]["shift_time_s"], abs=5e-3)
-
-
-def test_calibrated_area_is_physically_plausible():
-    box = 1.722 * 1.495  # Ford overall width (no mirrors) x height, p.12
-    assert 0.75 <= CFG["vehicle"]["frontal_area_m2"] / box <= 0.88
-
-
-def test_rolling_resistance_rises_with_speed():
-    c = Case(CFG, "flat")
-    assert M.resistance(46.7, c.P, 0.0, 1.0) > M.resistance(13.4, c.P, 0.0, 1.0)
-    crr_trip = c.P[M.V_CRR] * (1 + c.P[M.V_CRR_V] * 48)
-    assert 0.011 < crr_trip < 0.014   # close to the initial reconstruction's constant 0.012 at trip speeds
-
-
-# ---------------------------------------------------------------- ratio optimiser
-def test_ratio_method_keeps_throttles_inside_bounds(rolling):
-    opt = CFG["optimiser"]
-    o = optimise_profile(rolling, 2, opt, 40)
-    th = o["result"].throttle
-    assert o["feasible"] and rolling.feasible(o["result"])
-    assert np.all(th > opt["throttle_min"]) and np.all(th < opt["throttle_max"])
-    assert th == pytest.approx(np.array(o["best_ratios"]) / o["best_ratios"][0] * th[0])
-
-
-def test_ratio_start_simplex_is_reproducible_and_clipped(rolling):
-    opt = CFG["optimiser"]
-    a = np.array(optimise_profile(rolling, 4, opt, 6)["outer_start_simplex"])
-    b = np.array(optimise_profile(rolling, 4, opt, 6)["outer_start_simplex"])
-    assert a.shape == (5, 4) and np.array_equal(a, b)
-    assert a.min() >= opt["ratio_clip"][0] and a.max() <= opt["ratio_clip"][1]
-    assert np.array_equal(a[0], np.ones(4))
-
-
-def test_shape_method_still_selectable(rolling):
-    opt = {**CFG["optimiser"], "method": "shape"}
-    b = constant_baseline(rolling, opt)
-    o = optimise_profile(rolling, 1, opt, 6)
-    assert b["feasible"] and o["feasible"] and "outer_legs" in o
+def test_batch_rounding_matches_np_round():
+    r = np.r_[np.random.default_rng(0).uniform(0, 8000, 100_000), np.arange(0, 8000, 50.0)]
+    assert np.array_equal(np.round(r, -2), np.rint(r / 100.0) * 100.0)

@@ -2,69 +2,74 @@
 
 My final-year physics project at Nottingham was *Vehicle Energy Optimisation over Undulating Terrain*. The aim was to find the throttle profile that gets a car over a fixed route in a fixed time using the least energy, and to compare it with just holding a constant throttle.
 
-This repo has my original university code and two rebuilds by Claude, and compares them.
+This repo has my original university code and two rebuilds, each made by a separate Claude Code session from a written brief, with no access to my code or the rest of the repo.
 
 | Folder | What it is |
 | --- | --- |
 | [`original/`](original/) | My university code as I found it, untouched, plus a small runner and its results. See [original/README.md](original/README.md). |
-| [`briefs/`](briefs/) | [The build brief](briefs/original-method-brief.md) I extracted from my final script: the car, the time step, the gear logic and the optimiser, with no code and no results. |
-| [`rebuild-v1/`](rebuild-v1/) | Built by a separate Claude Code session from that brief alone, without access to my code or anything else in this repo (9 Dec 2026). |
-| [`rebuild-v2/`](rebuild-v2/) | An earlier rebuild, made from my memory of the project before I found the code, with upgrades Claude suggested (1 Dec 2026). It uses a different car. It will be redone from the brief next. |
+| [`briefs/`](briefs/) | The two briefs, extracted from my final script. |
+| [`rebuild-v1/`](rebuild-v1/) | **Copy my method.** Built from [the first brief](briefs/original-method-brief.md): the same car and the same optimiser, quirks and all. |
+| [`rebuild-v2/`](rebuild-v2/) | **Beat my method.** Built from [the challenge brief](briefs/v2-challenge-brief.md): the same car, but a free hand on the optimiser, with my code as the target. |
 | [`comparison/`](comparison/) | Scripts, tables and figures for this page. |
 
-The first rebuild I made from memory (25 Nov 2026) has been replaced by the brief-built v1. It's still in the git history at commit `b848726`.
+Earlier rebuilds made from my memory of the project, before I found the code, are in the git history (commits `b848726` and `934d43d`).
 
-## 1. Does Claude's build match my code?
+## Results
 
-**The car model matches exactly.** I put 144 random throttle profiles through both (flat and downhill; 1 km, 1 mile and 2 km; 1 to 8 sections). Energy and journey time agree to about one part in 10¹⁵, which is floating-point rounding ([`check_same_physics.py`](comparison/check_same_physics.py)).
+All three use exactly the same car model, so the energies compare directly. Lower is better. N is the number of equal sections the route is split into, with one throttle per section.
 
-**The optimiser lands on the same answers most of the time.** Over 38 optimiser runs, both give the same energy (or both miss the target) in 24. Where they differ, neither is consistently better. The full list is in [`original_vs_v1.md`](comparison/original_vs_v1.md).
+![energy vs sections](comparison/energy_vs_sections.png)
+
+Best energy each version found:
+
+| Run | Constant throttle | Original | Rebuild v1 | Rebuild v2 | v2 against my best |
+| --- | --- | --- | --- | --- | --- |
+| 2 km in 200 s | 557.4 kJ | 427.7 kJ (N = 4) | 427.7 kJ (N = 4) | 402.7 kJ (N = 4) | 5.8% less energy |
+| 1 mile in 130 s | 759.9 kJ | 540.2 kJ (N = 4) | 540.2 kJ (N = 4) | 492.1 kJ (N = 16) | 8.9% less |
+| 1 mile in 160 s | 496.0 kJ | 364.6 kJ (N = 2) | 364.6 kJ (N = 2) | 337.9 kJ (N = 8) | 7.3% less |
+| 1 mile in 200 s | 351.4 kJ | 319.3 kJ (N = 4) | 328.1 kJ (N = 2) | 291.9 kJ (N = 8) | 8.6% less |
+
+As savings against the cheapest constant throttle, my best are 23.3%, 28.9%, 26.5% and 9.1%. v2's are 27.8%, 35.2%, 31.9% and 16.9%. Every N is in [`comparison/savings.md`](comparison/savings.md).
+
+**I checked v2's numbers with my own code.** I put every one of its final throttle profiles for the flat runs and the uphill mile through my original simulator. Every profile meets its target time and throttle limits, and the energies agree to about one part in 10¹⁵.
+
+## Scorecard: my code vs rebuild v2
+
+| | My code | Rebuild v2 |
+| --- | --- | --- |
+| **Results** | Best saving 9-29%. Gets worse as N goes up, because the search stops early. | Best saving 17-35%, 6-9% less energy than mine on every run. A finer profile never does worse, because each N starts from the coarser answer. |
+| **Reliability** | From its built-in start of 0.5 it misses most targets. I had to hand it a better starting throttle for every run. | Hits every target with the same settings, with no hand-tuning. It also solved the uphill mile, which my code can't run. |
+| **Run time** | About 1-2 minutes per run (N = 1-16), using 8,000-10,000 simulations. | About the same wall time per run (1-3 minutes for N = 1-32), but it uses about 450,000 simulations, because it simulates around 150 profiles at once with numpy. The full set of six runs takes 11 minutes on 2 cores. |
+| **Code** | One 280-line script with global variables, settings typed in at the bottom, and no tests. | A package of about 1,200 lines plus 53 tests, a decisions file and a README, runnable with one command. |
+| **Honesty about limits** | None written down. | States that its answers aren't proven optimal: a second random seed agreed to within 0.12%, and neither seed won everywhere. |
+
+**How v2 does it**, in short:
+* It finds the baseline by scanning 20,000 constant throttles, because journey time jumps around with throttle.
+* It starts each N from the previous answer with every throttle repeated, so it can only improve.
+* It searches with six CMA-ES instances side by side (an evolutionary method that only needs to rank profiles, so the gear-change jumps don't break it), scoring them on a smoothed arrival time so the narrow 0.1 s window becomes a valley it can follow.
+
+Details are in [rebuild-v2/README.md](rebuild-v2/README.md) and [rebuild-v2/DECISIONS.md](rebuild-v2/DECISIONS.md).
+
+## Does v1 match my code?
+
+v1 was built to copy my method, as a check that the brief captured it.
+
+* **The car model matches exactly.** On 144 random throttle profiles, energy and journey time agree to about one part in 10¹⁵ ([`check_same_physics.py`](comparison/check_same_physics.py)).
+* **The optimiser mostly matches.** Over 38 optimiser runs, both give the same energy (or both miss the target) in 24. The rest differ because my script runs its full search even with one section, and because tiny rounding differences can send Nelder-Mead down a different path. Neither comes out consistently ahead ([`original_vs_v1.md`](comparison/original_vs_v1.md)).
 
 ![original vs v1](comparison/original_vs_v1.png)
 
-Flat mile, saving against the constant throttle that takes the same time:
+## What the rebuilds found in my code
 
-| Target | Version | N = 2 | N = 4 | N = 8 | N = 16 |
-| --- | --- | --- | --- | --- | --- |
-| 130 s | Original | 25.1% | 29.0% | 11.4% | 5.6% |
-| | Rebuild v1 | 25.3% | 29.1% | 11.5% | 6.1% |
-| 160 s | Original | 26.5% | 17.3% | 13.6% | 2.1% |
-| | Rebuild v1 | 26.6% | 17.4% | 7.3% | 1.6% |
-| 200 s | Original | 6.6% | 9.1% | 5.6% | 2.8% |
-| | Rebuild v1 | 6.7% | 6.6% | 5.7% | 3.0% |
+* **The gear change compares kW against joules,** so the car changes up almost at once and lugs along in 6th at about 600 rpm. Even full throttle takes about 122 s for a flat mile.
+* **The penalty for an out-of-range throttle crashes scipy,** because it returns a tuple instead of a number. My results above use the obvious one-line fix; as written, the best savings are lower (see [original/README.md](original/README.md)).
+* **Hills never act,** because the gradient is read at the start position every step. Both rebuilds read it where the car is.
+* **Some targets are impossible for this car,** including the 1 km in 75 s from my saved plots (the best it can do is about 95 s), so those plots probably came from an earlier version of the model.
+* **If the car stalls on a hill, my code loops forever.** It has no time limit.
 
-Both start the search from the constant throttle closest to the target (section 3 explains why).
+## The 10 km mixed course
 
-Three things explain the differences:
-
-* **The one-section baseline.** My script runs the full outer search even with one section, so it tries throttles other than the starting one. v1 reads the brief as "just match the time with one throttle". So from the default start of 0.5, my code finds a baseline where v1 misses, and the baselines differ slightly elsewhere (760.4 against 761.8 kJ at 130 s). The brief didn't say which, so that's a gap in the brief, not a mistake in the build.
-* **Rounding.** Nelder-Mead compares energies that are almost equal. Differences of one part in 10¹⁵ (from adding the same numbers in a different order) can send the two searches down different paths, which is the likely cause of the odd mismatches at N = 8 and 16.
-* **The penalty bug in my code.** As written, my inner search returns a tuple instead of a number when a throttle goes out of range, and scipy crashes. The brief describes what I meant (return 1e10), so v1 does that. My results above use the same fix. With the code exactly as written, the best savings drop to 16.9%, 20.6% and 9.1% ([original/README.md](original/README.md)).
-
-## 2. What the independent build found
-
-v1 was told to report anything that looked wrong or fragile. Its findings, all of which my code shares:
-
-* **The gear change compares kW against joules,** so it changes up almost every time. The car ends up lugging in 6th at about 600 rpm, which is why even full throttle takes about 122 s for a flat mile. At throttle 0.9 it takes 135 s; with the units fixed the same run takes 53 s, but then the engine over-revs to 7,300 rpm because nothing limits it.
-* **Journey time jumps around as the throttle changes,** because of gear changes. A 0.1 s window can only be hit from a few isolated throttles, so starting from 0.5 usually fails.
-* **Several runs in the brief can't be done at all.** The car can't cover 1 km in 75 s (its best is about 95 s), climb the 3% mile in 160 s (best about 264 s), or go slowly enough down the 3% mile (about 134 s at the lowest throttle). So the saved 1 km / 75 s plots in my folder probably came from an earlier version of the model.
-* **The search stops early.** Savings peak at 2 to 4 sections and then fall, even though more sections could always copy the coarser answer.
-* **When the car stalls on a hill it creeps backwards,** and the energy count goes negative. My code also has no time limit, so it loops forever once the car stalls on the uphill mile.
-* **Hills never act in my code** (the gradient is read at the start position every step). v1 builds hills properly and has a switch to copy my behaviour.
-
-The details and short demonstrations are in [rebuild-v1/README.md](rebuild-v1/README.md), [rebuild-v1/DECISIONS.md](rebuild-v1/DECISIONS.md) and `rebuild-v1/results/fragility.txt`.
-
-## 3. Why the search starts from the closest constant throttle
-
-My code always starts at throttle 0.5. Because journey time jumps around with throttle, the time match usually gets stuck from there. Both my code and v1 miss most targets from 0.5 (the `start 0.5` rows in [`original_vs_v1.md`](comparison/original_vs_v1.md)). Starting from the constant throttle closest to the target fixes that for the flat mile, and it's what the brief asks for as a fallback.
-
-## 4. Rebuild v2 (made from memory)
-
-v2 uses a different car: a Fiesta 1.25 82 PS with throttle × torque and engine shaft energy, so its numbers aren't directly comparable. It gets 33.2% on the flat mile in 120 s and 24.4% on a rolling mile. Its own write-up is [rebuild-v2/COMPARISON.md](rebuild-v2/COMPARISON.md). The only target both cars can reach is 130 s:
-
-![same target](comparison/same_target_130s.png)
-
-All the savings are in [`comparison/savings.md`](comparison/savings.md) and [`comparison/savings.csv`](comparison/savings.csv).
+v2 also did a 10 km course with a hill (28.6% saving). I haven't put it in the tables, because it can't be checked to the same standard. On the hills the car hunts between gears, and three correct implementations of the same model (v1, v2, and my code with the hill bug fixed) drift apart by up to about 1 s and 0.3% in energy on the same throttles, just from the order floating-point sums are done in. So whether a profile lands inside the 0.1 s window depends on which implementation you ask.
 
 ## How to run (Windows, PowerShell)
 
@@ -79,10 +84,16 @@ cd original
 python run_original.py "uni-code/Optimisation/Code/3. Minimise Energy/New folder/power curve/investigation 2a.py" results/flat_130.json --target 130
 cd ..
 
-# rebuild v1: tests, then every run in the brief (about 25 minutes)
+# rebuild v1: tests, then every run in its brief (about 25 minutes)
 cd rebuild-v1
 python -m pytest tests
 python run.py --jobs 2
+cd ..
+
+# rebuild v2: tests, then every run in its brief (about 11 minutes)
+cd rebuild-v2
+python -m pytest -q
+python run.py
 cd ..
 
 # the comparison

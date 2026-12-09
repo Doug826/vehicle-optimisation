@@ -1,158 +1,176 @@
-# Fiesta energy-optimisation reconstruction
+# Vehicle energy optimisation: clean-room rebuild
 
-> **The second rebuild (v2, 1 Dec 2026).** This is part of a larger repo that compares it with my original university code and with v1: see the [main README](../README.md). Run the commands below from this `rebuild-v2` folder.
+> **Rebuild v2 (9 Dec 2026).** Built by a separate Claude Code session from [the challenge brief](../briefs/v2-challenge-brief.md) alone, with no access to my original code, rebuild v1 or the rest of this repo. Its job was to beat my original optimiser on the same car model. How it compares is on the [main page](../README.md). The earlier v2, built from my memory of the project, is in the git history (commit `934d43d`).
 
-I completed *Vehicle Energy Optimisation over Undulating Terrain* as my final-year project at university. Later, I used Claude Code to reconstruct it from my description so I could compare the implementation and results with the original project.
+This is a rebuild, from the written brief alone, of a final-year project that looks for the throttle profile that drives a car over a route in a set time using the least energy. It has two parts:
 
-Inputs are substitutes. I did not supply the original code or report for the first reconstruction. The vehicle data were checked against Ford's November 2012 press pack, which corrected Cd to 0.328.
+* `vehopt/model.py` is the fixed reference car simulator from the brief, quirks included. It's the referee: every number below comes from it.
+* `vehopt/optimise.py` is a new optimiser that replaces the original nested Nelder-Mead search.
 
-Two unpublished quantities are calibrated to Ford's published performance figures:
-* frontal area, fitted to the 168 km/h top speed;
-* gear-change time, fitted to the 0-100 km/h time of 13.3 s.
+Every choice I had to make is written down in `DECISIONS.md`.
 
-The remaining inputs are labelled as substitutes or assumptions. See [PROVENANCE.md](PROVENANCE.md). Every input is in one file: [`config/substitute.json`](config/substitute.json).
+## Running it
 
-## Setup (Windows, PowerShell)
+You need Python 3 with numpy, scipy, matplotlib and pytest. There's nothing to install. From this folder:
 
-```powershell
-cd vehicle-optimisation\rebuild-v2
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+```
+python run.py                      # every run in the brief (about 11 minutes on 2 cores)
+python run.py --runs C200,U        # just some of them
+python run.py --route 1609.344 --target 200 --course flat --n 8   # any single case
+python -m pytest -q                # tests
+python compare_nested_nm.py B C200 # re-created nested Nelder-Mead, for comparison
 ```
 
-The code was developed on Python 3.14 with numpy 2, scipy, matplotlib and numba. numba is optional: without it the code still runs, about 100 times slower.
+`run.py` writes to `results/`:
 
-## Commands
+* one JSON file per run (`B.json`, `C130.json` and so on) with the settings, the baseline and, for each N, the energy, journey time, step count, the throttles at full precision, whether it met the target (checked by re-simulating), simulation count and wall time;
+* `summary.md`, the table below;
+* `timing.json`, wall times;
+* `plots/<run>_best.png` (throttle against position and speed against time for the run's best result, with the baseline for comparison) and `plots/saving_vs_N.png`.
 
-| What | Command | Time |
-| --- | --- | --- |
-| Quick end-to-end example (rolling course, N = 1/2/4, small budgets) | `python run.py quick` | ~20 s |
-| Full sweep (N = 1/2/4/8/16, rolling and flat courses), plus performance checks and the reference case | `python run.py full` | ~10 min |
-| Journey dashboards and other figures (needs `results/full`) | `python run.py visuals` | ~30 s |
-| Performance checks (0-60, 0-100, top speed, gear hunting) | `python run.py perf` | ~30 s |
-| Re-fit frontal area and shift time to Ford's figures | `python run.py calibrate` | ~20 s |
-| How individual assumptions move the saving | `python run.py sensitivity` | ~4 min |
-| Replay the saved reference case | `python run.py replay results/reference-case` | ~5 s |
-| v2 comparison: the original against bisection and inherited profiles (writes `results/compare/full`) | `python run.py compare` | ~13 min on 12 cores |
-| The same, short (rolling course, N = 1/2/4, small budgets) | `python run.py compare --quick` | ~40 s |
-| Rebuild the comparison figures and report from saved results | `python run.py compare-report` | ~20 s |
-| Tests (52) | `python -m pytest -q` | ~75 s |
+For a single case, `--n 8` solves N = 1, 2, 4 and then 8, because each N is warm-started from a coarser one.
 
-## Visuals (`results/visuals/`)
+## Layout
 
-| Figure | What it shows |
-| --- | --- |
-| [rolling_journey_vs_time](results/visuals/rolling_journey_vs_time.png) | Rolling mile against time: speed, acceleration, jerk, throttle, gear, engine rpm, shaft power and cumulative energy. Constant throttle vs the best profile. |
-| [rolling_journey_vs_distance](results/visuals/rolling_journey_vs_distance.png) | The same, against distance, with the elevation profile and the steep section shaded. |
-| [flat_journey_vs_time](results/visuals/flat_journey_vs_time.png) / [flat_journey_vs_distance](results/visuals/flat_journey_vs_distance.png) | The same for the flat mile. |
-| [rolling_engine_map](results/visuals/rolling_engine_map.png) / [flat_engine_map](results/visuals/flat_engine_map.png) | Where the engine runs (torque against rpm), one dot per 0.1 s, against the full-load curve and constant-power lines. |
-| [energy_breakdown](results/visuals/energy_breakdown.png) | Where the shaft energy goes: driveline losses, aerodynamic drag, rolling resistance, and kinetic energy carried over the line. |
-| [energy_vs_time](results/visuals/energy_vs_time.png) | Every constant throttle from 0.22 to 1.0: journey time against energy, coloured by the highest gear reached. Shows the stuck-in-gear effect. |
-| [throttle_profiles](results/visuals/throttle_profiles.png) | The best throttle shape at N = 1/2/4/8/16 on each course. |
-| [savings_by_sections](results/visuals/savings_by_sections.png) | Saving against throttle resolution, with the 34% line. |
-| [acceleration_dashboard](results/visuals/acceleration_dashboard.png) | The calibrated full-throttle run: speed, acceleration, jerk, gear, rpm and power, with the 0-60 and 0-100 marks. |
-| [sensitivity](results/sensitivity/sensitivity.png) | One assumption changed at a time, and how far it moves the saving. |
-| [gear_hunting](results/performance/gear_hunting.png) | The 3rd/4th gear hunting on a +7% hill, with the upshift margin on and off. |
+```
+run.py                 one command for everything, or a single case
+compare_nested_nm.py   my re-creation of the original method, for comparison
+vehopt/car.py          car data, torque and power curves, efficiency
+vehopt/terrain.py      the four courses
+vehopt/model.py        the reference simulation, written step by step as in the brief
+vehopt/batch.py        the same simulation for many profiles at once (bit-for-bit equal)
+vehopt/problem.py      one optimisation case: feasibility rules, simulation counting
+vehopt/optimise.py     baseline scan, CMA-ES search, projection onto the time window
+vehopt/runs.py         the six runs from the brief
+vehopt/report.py       checking, JSON, tables, plots
+tests/                 model, optimiser and results tests
+results/               output of run.py
+```
 
 ## Results
 
-### 1. Performance, calibrated (`results/performance/`)
+Energy in kJ, saving against the baseline in %. Every result was put back through the plain reference model and meets the target (|time - target| <= 0.1 s) with every throttle strictly between 0.1 and 1.
 
-| Check | Simulated | Ford (p.10) | Error |
-| --- | --- | --- | --- |
-| 0-100 km/h | 13.30 s | 13.3 s | 0.00 s |
-| 0-62 mph | 13.25 s | 13.3 s (Ford labels its figure "0-100 kph / 0-62 mph") | -0.05 s |
-| 0-60 mph | 12.48 s | *not published* | - |
-| Top speed (4th gear, 6037 rpm; 5th gives 163 km/h) | 168.0 km/h = 104.4 mph | 168 km/h = 104 mph | 0.0 km/h; +0.4 mph against the rounded mph figure |
+**Baselines** (best constant throttle, found by a 20,000-point scan and then zooming in; see `DECISIONS.md` item 18):
 
-What changed to get there:
+| Run | Route | Target | Course | Throttle | Energy (kJ) | Time (s) |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| B | 2000 m | 200 s | flat | 0.723389 | 557.391 | 200.1 |
+| C130 | 1609.344 m | 130 s | flat | 0.930656 | 759.872 | 130.1 |
+| C160 | 1609.344 m | 160 s | flat | 0.778677 | 496.034 | 160.1 |
+| C200 | 1609.344 m | 200 s | flat | 0.646273 | 351.360 | 200.1 |
+| E | 10 km | 1100 s | mixed | 0.408607 | 4958.469 | 1100.0 |
+| U | 1609.344 m | 300 s | uphill | 0.943616 | 819.087 | 300.1 |
 
-1. Rolling resistance now rises with speed. It uses the standard passenger-tyre fit Crr = 0.010 x (1 + V/160), with V in km/h. That gives about 0.0125 at the 40-60 km/h trip speeds (the initial reconstruction's constant was 0.012) and 0.0205 at 168 km/h.
-2. Frontal area is now 2.066 m^2 (the initial reconstruction specification had 2.0). That is 80% of Ford's width x height, a typical fill factor for a supermini. Using frontal area alone, with constant rolling resistance, would have needed 2.27 m^2 (88%), which is implausibly large.
-3. The gear change in the acceleration test now takes 0.50 s (previously assumed 0.4 s), a plausible manual shift.
+**Energy (kJ) and saving (%) against N:**
 
-Everything else is unchanged: mass, gearing, Cd, torque curve and driveline efficiency are not fitted. The tests now require 0-100 km/h within 0.1 s and top speed within 0.5 mph. They also check that the calibration reproduces itself, that the fitted area is physically plausible, and the power balance and work-energy theorem.
+| N | B | C130 | C160 | C200 | E | U |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 557.391 (0) | 759.872 (0) | 496.034 (0) | 351.360 (0) | 4958.469 (0) | 819.087 (0) |
+| 2 | 412.775 (25.95) | 568.484 (25.19) | 339.474 (31.56) | 299.242 (14.83) | 3585.210 (27.70) | 808.665 (1.27) |
+| 4 | 402.694 (27.75) | 503.209 (33.78) | 338.289 (31.80) | 292.785 (16.67) | 3542.373 (28.56) | 808.162 (1.33) |
+| 8 | 402.694 (27.75) | 493.267 (35.09) | 337.928 (31.87) | 291.923 (16.92) | 3540.186 (28.60) | 804.104 (1.83) |
+| 16 | 402.694 (27.75) | 492.134 (35.23) | 337.911 (31.88) | 291.918 (16.92) | 3540.054 (28.61) | |
+| 32 | 402.694 (27.75) | 492.134 (35.23) | 337.911 (31.88) | 291.915 (16.92) | | |
 
-I remembered matching 0-60 within 0.1 s, but Ford publishes no 0-60 time, only 0-100 km/h (about 0-62 mph). If my comparison treated 13.3 s as a 0-60 figure, that would be about 0.8 s off.
+Simulations and wall time per N (each run's own process; the two processes ran side by side):
 
-### 2. Energy comparison, calibrated car (`results/full/summary.md`)
+| N | B | C130 | C160 | C200 | E | U |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 32,001 / 2.5 s | 32,001 / 1.4 s | 32,001 / 1.8 s | 32,001 / 2.0 s | 32,001 / 13.0 s | 32,001 / 3.2 s |
+| 2 | 38,018 / 15.3 s | 38,018 / 9.7 s | 38,450 / 12.3 s | 38,162 / 16.1 s | 36,866 / 84.6 s | 38,162 / 25.0 s |
+| 4 | 45,794 / 17.8 s | 45,650 / 10.8 s | 45,794 / 14.2 s | 45,938 / 19.2 s | 45,650 / 107.3 s | 47,090 / 31.8 s |
+| 8 | 63,362 / 23.3 s | 63,218 / 15.4 s | 63,074 / 18.5 s | 63,650 / 26.1 s | 63,650 / 148.3 s | 64,802 / 43.7 s |
+| 16 | 100,226 / 38.3 s | 98,642 / 23.6 s | 99,074 / 29.8 s | 99,650 / 40.6 s | 99,362 / 229.7 s | |
+| 32 | 170,786 / 62.4 s | 170,642 / 41.6 s | 170,930 / 50.9 s | 171,938 / 69.7 s | | |
 
-These results use the original project's optimiser structure: throttle ratios in the outer search, and every throttle kept strictly between 0.1 and 1 (see Conventions).
+**Total wall time for the full set: 668 s (11.1 minutes)** on this 2-core machine, against a limit of 30 minutes. Run E on its own took 584 s. The other five runs shared the second process.
 
-| Course | N | Shaft energy (kJ) | Finish (km/h) | Saving |
-| --- | --- | --- | --- | --- |
-| rolling | constant 0.44 | 665.4 | 71.4 | - |
-| rolling | 2 / 4 / 8 / 16 | 512.8 / 514.5 / 521.5 / 530.3 | 45-50 | 22.9 / 22.7 / 21.6 / 20.3% |
-| flat | constant 0.35 | 683.9 | 73.0 | - |
-| flat | 2 / 4 / 8 / 16 | 480.0 / 463.5 / 468.6 / 480.5 | 36-42 | 29.8 / 32.2 / 31.5 / 29.7% |
+### How repeatable is it?
 
-The maximum is 32.2% on the flat course with 4 sections. Every run is within 120 +/- 0.1 s, and N = 1 reproduces the baseline exactly.
+The search is random, so I ran the whole set again with a different seed (`--seed 1`). Energies in kJ, seed 0 / seed 1:
 
-* The 0.1 throttle floor binds. Every best profile ends with its last sections at about 0.10, the lowest throttle allowed.
-* More sections do not help here. The 8- and 16-section searches stop at the 500-iteration limit before converging, so they finish slightly worse than 2 or 4 sections.
-* The first reconstruction's optimiser (`method = "shape"`, zero-throttle coasting allowed) reached 28.6% on the rolling course and 33.4% on the flat course.
+| N | B | C130 | C160 | C200 | E | U |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 412.775 / 412.775 | 568.484 / 568.509 | 339.474 / 339.474 | 299.242 / 299.238 | 3585.210 / 3585.228 | 808.665 / 808.633 |
+| 4 | 402.694 / 402.696 | 503.209 / 503.358 | 338.289 / 338.294 | 292.785 / 292.785 | 3542.373 / 3541.207 | 808.162 / 808.131 |
+| 8 | 402.694 / 402.696 | 493.267 / 492.662 | 337.928 / 338.045 | 291.923 / 291.863 | 3540.186 / 3541.207 | 804.104 / 803.909 |
+| 16 | 402.694 / 402.696 | 492.134 / 492.137 | 337.911 / 338.000 | 291.918 / 291.863 | 3540.054 / 3541.207 | |
+| 32 | 402.694 / 402.696 | 492.134 / 492.137 | 337.911 / 338.000 | 291.915 / 291.863 | | |
 
-Hill behaviour (rolling, N = 2). Throttle by section is [0.57, 0.10]: 0.57 for the first half mile, which ends at the foot of the steep +6% section, then 0.10 to the line.
-* Before the hill: the profile reaches 75.1 km/h at the foot of the climb. The constant run reaches 66.6 km/h there.
-* On the climb: it holds 0.57 on the +4% section and enters the steep section at 66.9 km/h (constant run: 53.3 km/h). On the steep section it drops to 0.10, and speed falls from 51.5 km/h 100 m before the crest to 31.3 km/h at the crest. The constant run reaches the crest at 31.6 km/h.
-* After the crest: it stays at 0.10 down to the line.
+The two seeds agree to within about 0.1% everywhere (0.12% at worst, C130 at N = 8). Neither seed wins everywhere, so neither set of numbers is the true optimum. They're close to it, but the last 0.1% or so comes down to luck.
 
-So it builds speed before the hill and sheds it near the top.
+### Against the nested Nelder-Mead
 
-### 3. Finding: the upshift rule can leave the car stuck in a gear
+`compare_nested_nm.py` re-creates the method described in brief section 5 (my reading of the description, not the original code) and runs it on the same model. "fail" means it ended without a profile that meets the target.
 
-The initial reconstruction's rule is that an upshift must still gain 0.10 m/s within a 1 s forecast. At some constant throttles this means the car never upshifts. At 0.30 throttle on the flat it stays in 3rd at 4,350 rpm and finishes in 109 s using 908 kJ. At 0.325 it reaches 4th and finishes in 122 s using 646 kJ.
+| Run | N | Nested NM (kJ) | Sims | Wall (s) | This build (kJ) | Sims | Wall (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| B | 1 | 558.085 | 363 | 6.1 | 557.391 | 32,001 | 2.5 |
+| B | 2 | fail | 363 | 6.1 | 412.775 | 38,018 | 15.3 |
+| B | 4 | fail | 533 | 9.0 | 402.694 | 45,794 | 17.8 |
+| B | 8 | fail | 1,002 | 16.5 | 402.694 | 63,362 | 23.3 |
+| B | 16 | fail | 1,724 | 28.1 | 402.694 | 100,226 | 38.3 |
+| B | 32 | fail | 3,327 | 54.6 | 402.694 | 170,786 | 62.4 |
+| C130 | 1 | 760.350 | 268 | 3.4 | 759.872 | 32,001 | 1.4 |
+| C130 | 2 | 780.634 | 738 | 8.3 | 568.484 | 38,018 | 9.7 |
+| C130 | 4 | 767.241 | 1,029 | 12.9 | 503.209 | 45,650 | 10.8 |
+| C130 | 8 | fail | 941 | 13.9 | 493.267 | 63,218 | 15.4 |
+| C130 | 16 | fail | 1,697 | 25.2 | 492.134 | 98,642 | 23.6 |
+| C130 | 32 | fail | 3,228 | 48.0 | 492.134 | 170,642 | 41.6 |
+| C160 | 1 | 497.253 | 268 | 3.3 | 496.034 | 32,001 | 1.8 |
+| C160 | 2 | 509.329 | 790 | 8.9 | 339.474 | 38,450 | 12.3 |
+| C160 | 4 | fail | 586 | 8.2 | 338.289 | 45,794 | 14.2 |
+| C160 | 8 | fail | 941 | 13.6 | 337.928 | 63,074 | 18.5 |
+| C160 | 16 | fail | 1,697 | 25.2 | 337.911 | 99,074 | 29.8 |
+| C160 | 32 | fail | 3,228 | 47.9 | 337.911 | 170,930 | 50.9 |
+| C200 | 1 | 351.481 | 264 | 3.7 | 351.360 | 32,001 | 2.0 |
+| C200 | 2 | 357.631 | 520 | 6.7 | 299.242 | 38,162 | 16.1 |
+| C200 | 4 | 352.676 | 825 | 11.7 | 292.785 | 45,938 | 19.2 |
+| C200 | 8 | fail | 941 | 13.5 | 291.923 | 63,650 | 26.1 |
+| C200 | 16 | fail | 1,697 | 25.0 | 291.918 | 99,650 | 40.6 |
+| C200 | 32 | fail | 3,228 | 47.7 | 291.915 | 171,938 | 69.7 |
+| U | 1 | fail | 255 | 5.6 | 819.087 | 32,001 | 3.2 |
+| U | 2 | fail | 443 | 9.5 | 808.665 | 38,162 | 25.0 |
+| U | 4 | fail | 773 | 15.8 | 808.162 | 47,090 | 31.8 |
+| U | 8 | fail | 1,453 | 29.3 | 804.104 | 64,802 | 43.7 |
+| E | 1 | 5328.901 | 799 | 51.5 | 4958.469 | 32,001 | 13.0 |
+| E | 2 | stopped after 15 min | | | 3585.210 | 36,866 | 84.6 |
 
-The flat-course constant baseline (0.35) never gets out of 4th. The optimised profile reaches 5th by accelerating harder early on. So part of the flat-course saving is escaping this trap, not coasting. See [energy_vs_time](results/visuals/energy_vs_time.png). These jumps also affect the optimiser. The inner time match can stop at a jump without reaching 120 s, so it is retried from other starting throttles (`retry_inner_in_search`). Without the retry, the flat course finds no run at 1, 2 or 4 sections.
+The nested search ran one simulation at a time with the scalar model, as the original would. Its N = 1 answers are slightly worse than the scanned baselines, and on U it never met the target. From N = 8 up (N = 2 up for B, N = 4 up for C160) it failed every time: in my re-creation that seems to be because the inner search can't hit the window from the all-ones start, so every vertex of the outer simplex scores 1e10 and the simplex just shrinks until it stops. On run E, N = 2 was still running after 15 minutes, so I stopped it (`results/nested_nm/E_partial.log`).
 
-### 4. Where the energy goes ([energy_breakdown](results/visuals/energy_breakdown.png))
+## How the optimiser works
 
-| | Driveline losses | Aero | Rolling | Kinetic energy over the line | Total |
-| --- | --- | --- | --- | --- | --- |
-| rolling, constant | 68 | 156 | 222 | 219 | 665 kJ |
-| rolling, N = 2 | 52 | 151 | 221 | 90 | 513 kJ |
-| flat, constant | 70 | 161 | 223 | 230 | 684 kJ |
-| flat, N = 4 | 47 | 138 | 219 | 59 | 464 kJ |
+**What the problem looks like.** Running the model shows three things that shape everything else:
 
-Rolling resistance is almost the same for every strategy, because it is set mainly by the distance. Aero drops a little. Most of the saving (about 130-170 kJ of the roughly 150-220 kJ) is kinetic energy not carried over the finish line. This is because the initial reconstruction specification has no finishing-speed requirement. The saving belongs to the whole drive. It is not caused by the hill: the flat course saves more than the rolling one.
+1. Journey time is not a smooth or even monotonic function of throttle. The upshift rule (kW x dt against J) shifts up as soon as the next gear can still accelerate the car, and on hills the car hunts between gears. On the 8.3% climb in run E the speed saws between about 3 and 6 m/s, and on the 3% hill in run U it acts like a speed limiter at about 6.1 m/s. A small throttle change can move the arrival time by several seconds either way. More throttle can even mean a later arrival.
+2. The time is counted in whole steps of 0.1 s, and only two step counts meet each target (for 200 s, 2000 and 2001 steps; 1999 steps gives 199.8999... s, just outside). So the feasible set is a thin shell, about 0.2 s of arrival time wide.
+3. Energy is the drive force times the distance moved, so it's essentially work done at the wheels. Arriving early wastes energy, and so does arriving fast. The best profiles push hard early, then ease off and let the car run down to the line. The baseline car is still accelerating when it crosses the line.
 
-### 5. Sensitivity (rolling, N = 8; `results/sensitivity/sensitivity.md`)
+**The method.**
 
-Changing one assumption at a time moves the saving only between 20.2% and 22.7%, against 21.6% for the reference. The largest movers are the target time (110 s: 22.7%; 130 s: 20.2%) and the minimum engaged rpm (1000 rpm: 22.3%).
+* **N = 1 (the baseline).** A scan of 20,000 constant throttles, then three rounds of zooming in on the 20 best. Because time isn't monotonic in throttle, bisection on the time error (or a 1-D Nelder-Mead from 0.5) can't be trusted.
+* **Fast simulation.** `vehopt/batch.py` runs a whole batch of profiles in lock-step with numpy. It's bit-for-bit identical to the scalar reference (tested), and 150 profiles cost about the same as 10. Run E, for example, takes about 0.35 s per batch of 144. This is what makes the rest affordable.
+* **Warm starts up the chain.** N = 2 starts from the N = 1 answer with each throttle repeated twice, N = 4 from N = 2, and so on. The repeated profile reproduces the coarser simulation exactly (checked at run time). Only a strictly better, exactly feasible profile can replace it, so a finer N is never worse than a coarser one.
+* **Search.** Six CMA-ES instances run side by side, and their samples are simulated together in one batch. Four restart from the best profile so far at step sizes from 0.01 to 0.2. Two restart from random profiles, so the search doesn't only look near the warm start. CMA-ES ranks samples instead of using gradients, so the jumps from gear changes and rpm rounding don't break it. It also learns which combinations of throttles trade time against energy.
+* **Objective.** Inside the search each profile is scored with an augmented Lagrangian on the continuous arrival time: energy + mu x (time early or late) + a quadratic term. Here mu is the measured energy cost of one second of journey time, re-estimated as the search goes. This rewards a profile that arrives early by the energy it could still save, and turns the thin feasible shell into a smooth valley.
+* **Projection.** Every 25 batches, and whenever an instance restarts, each instance's centre is slid along a "slow down / speed up" direction to the latest arrival that still meets the target. This takes one batch for a coarse scan and two for zooming in. Only profiles that meet the target exactly, by step count, can ever be reported.
+* **Checks.** Every reported profile is re-simulated with the plain scalar model before it's written. `tests/test_results.py` does it again from the JSON files.
 
-### 6. v2: a better numerical method under the same rules ([COMPARISON.md](COMPARISON.md))
+## Why it beats a nested Nelder-Mead
 
-v2 ([the v2 plan](docs/v2-plan.md)) replaces the inner time match with bisection and starts each resolution from the coarser resolution's profile. Every rule of the original optimiser is kept, including the 0.1 throttle floor.
+* **It can't fail to meet the target.** The nested search tries to steer the time onto a 0.2 s window with a 1-D Nelder-Mead over a scale factor. Because time jumps about with throttle, that inner search often lands outside the window and the whole outer step is wasted. In my re-creation it often ends with no valid profile at all (table above). Here the starting point is always a feasible profile, and only feasible profiles are ever reported.
+* **It can't get worse as N rises.** The nested search starts every N from all-ones ratios and stops early. This search starts each N from the coarser answer, which it reproduces exactly.
+* **It searches properly.** A Nelder-Mead simplex in 16 or 32 dimensions with `fatol = 1000 J` stops long before it's converged. Here each N gets about 40,000-170,000 simulations from several CMA-ES instances, some local and some global, plus projections.
+* **It takes about the same wall time on the flat runs, and far less on the hilly ones, while doing 30-100 times as many simulations,** because the simulations are batched. Per N on the flat runs the two are within a factor of about two either way (B N = 32: 62 s here against 55 s). On E the nested search took 52 s for N = 1 and more than 15 minutes for N = 2, against 13 s and 85 s here.
+* **It's tested.** 53 tests cover the model (curves, rounding, forces, the first step worked by hand, the kW-against-J upshift, time accumulation, energy balance, rolling back), exact agreement between the batch and scalar simulators, the optimiser on small cases checked against brute-force grids, and every reported result.
 
-| | Original, best | v2, best |
-| --- | --- | --- |
-| Rolling mile | 22.9% (N = 2) | 24.6% (N = 32); 23.9% at N = 16 |
-| Flat mile | 32.2% (N = 4) | 33.2% (N = 32); 33.1% at N = 16 |
+## Limits, and what I'm not sure of
 
-* Bisection time-matches a shape in a median of 11 simulations against 48, and finds much the same savings.
-* Inherited profiles are what improve the answer. The original gets worse beyond 4 sections; the inherited searches improve at every doubling, and reach 16 sections in about 6,400 simulations in total against about 109,000.
-* The random starting simplex matters more than the method. Over six seeds at 8 sections on the rolling mile the original ranges from 20.3% to 25.1%.
-* With the finishing speed matched to the baseline, 1.0 to 1.3% of the saving remains.
-
-The full report is [`results/compare/full/REPORT.md`](results/compare/full/REPORT.md). Method settings are in [`config/experiment.json`](config/experiment.json).
-
-## Conventions
-
-* Integration: explicit 0.1 s steps with force taken at the start of the step and constant acceleration within it. Motion is forward-only.
-* Finish: the final step is fractional and ends exactly at the line; the same fraction applies to time and energy.
-* Energy: `P = T rpm 2pi/60`, `DeltaE = P Deltat`. Forecasts do not count. Zero throttle means zero shaft torque.
-* Launch: clutch slip at 850 rpm in 1st gear for journeys, and at 3000 rpm for the acceleration test.
-* Gear rule: every 0.1 s the controller runs a 1.0 s forecast for down/hold/up.
-  * An upshift needs no dip in speed and +0.10 m/s by the end of the forecast; holding a gear needs only a level forecast.
-  * A struggling gear (one that cannot hold speed even at full throttle) is downshifted.
-  * Otherwise the lowest-energy candidate wins, holding the gear on a tie.
-  * Gears outside 1200-6250 rpm are illegal.
-* Optimiser (`optimiser.method = "ratio"`, the original project's structure):
-  * Nested Nelder-Mead. The outer search varies each section's throttle as a ratio to the first section, starting from all ratios equal to 1.
-  * The outer starting simplex is the flat profile plus one random perturbation in [-1, 1] per section, clipped to [0, 2]. The draw is seeded so runs repeat. Stopping: `xatol` 0.01, `fatol` 0.01, 500 iterations.
-  * The inner search varies the first section's throttle (start 0.5, `xatol` 0.001) until the journey time matches. If it stops at a gear-change jump without matching, it is retried from other starts (an assumption; `retry_inner_in_search: false` turns it off).
-  * Every throttle must lie strictly between 0.1 and 1. A throttle outside that range, or a shape that cannot meet 120 +/- 0.1 s, scores a flat 1e10. The car therefore never coasts at zero throttle.
-  * The reported run is the converged ratios put back through the time match.
-  * The first reconstruction's optimiser (max-normalised shape, graded penalties, restarts, coasting allowed) is still available: set `optimiser.method` to `"shape"`.
-  * Settings and termination reasons are in `results/full/runs.json`.
+* **These are best-found answers, not proven optima.** The model is rough at fine scale. Gear changes and the rounding of rpm to 100 make energy and arrival time jump in steps of tens to hundreds of joules and hundredths of a second. On the flat runs a finer N can only gain a few tens of joules over N = 8, and that's smaller than the roughness, so the curves flatten out. B found nothing better than its N = 4 answer at N = 8, 16 or 32, and C130 and C160 found nothing better at N = 32 than at N = 16. That isn't proof that nothing better exists. A second seed differs by up to about 0.1%.
+* **Runs E and U are close to chaotic.** Because the car hunts gears on hills, a feasible profile there is partly a matter of luck. More search would probably find slightly lower energies. The U savings are small (under 2%) because most of the energy goes into lifting the car up the hill, and the gear hunting caps the speed whatever the throttle.
+* **Many more simulations than the original.** The original used hundreds to a few thousand per run. This uses tens of thousands per N. It's only quicker because the simulations are batched. If simulations were expensive one by one, this method would be the wrong choice.
+* **Quirks kept on purpose.** The upshift compares kW with J, a car held at zero speed creeps backwards, and energy can go negative while it does. I've kept these because the brief says the model is fixed. A profile that ever rolls back below 0 m is treated as infeasible, because the brief doesn't say which section or terrain cell applies at a negative position. None of the reported results come near that.
+* **Rounding halves.** I round the rpm with numpy's round-half-to-even. If the original rounds halves up, results could only differ where an rpm lands exactly on an odd multiple of 50. I checked all 108,424 steps of the reported results and none does, so the reported numbers aren't affected.
+* **The nested Nelder-Mead comparison is my own re-creation** from the brief's description, not the original code. The original may do better than my version in places, for example in how it scores a failed inner search.
+* **Timing** was measured on this machine with nothing else running. Another machine will differ.
